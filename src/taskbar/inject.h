@@ -340,6 +340,7 @@ static bool InjectQuotaGrid(HWND hWnd) {
             auto newState = std::make_unique<QuotaUiInstance>();
             newState->hWnd = hWnd;
             newState->ownerThreadId = ownerThreadId;
+            newState->ownerThread.attach(OpenThread(SYNCHRONIZE, FALSE, ownerThreadId));
             {
                 std::lock_guard<std::mutex> lk(g_uiInstancesMutex);
                 if (g_uiInstances) {
@@ -348,8 +349,7 @@ static bool InjectQuotaGrid(HWND hWnd) {
                 }
             }
             if (!state) return fail(L"UI state registry unavailable");  // i18n-en: log text
-            if (!WindhawkUtils::SetWindowSubclassFromAnyThread(
-                    hWnd, TaskbarWindowSubclassProc, 0)) {
+            if (!SetWindowSubclass(hWnd, TaskbarWindowSubclassProc, 0, 0)) {
                 EraseUiState(hWnd);
                 state = nullptr;
                 return fail(L"window subclass failed");  // i18n-en: log text
@@ -566,23 +566,18 @@ static void ReleaseQuotaUiState(HWND hWnd) {
     std::erase_if(g_sideTaskbars, [&](const SideTaskbarRecord& record) { return record.hWnd == hWnd; });
 }
 
+// Set and removed only by the window's own thread.
 static LRESULT CALLBACK TaskbarWindowSubclassProc(HWND hWnd, UINT message, WPARAM wParam,
-                                                  LPARAM lParam, DWORD_PTR) {
+                                                  LPARAM lParam, UINT_PTR, DWORD_PTR) {
     if (message == WM_NCDESTROY) {
-        // Windhawk's wrapper has already removed the subclass. The XAML tree is dying, so only
-        // revoke callbacks and release references; don't mutate its columns.
+        // A subclass has to go before its window does. The XAML tree is dying, so only revoke
+        // callbacks and release references; don't mutate its columns.
+        RemoveWindowSubclass(hWnd, TaskbarWindowSubclassProc, 0);
         if (auto* state = FindUiState(hWnd)) state->windowSubclassed = false;
         ReleaseQuotaUiState(hWnd);
     } else if (message == GetQuotaCleanupMessage()) {
         // Fallback when installing a temporary marshal hook fails during unload.
-        if (auto* state = FindUiState(hWnd)) {
-            if (state->windowSubclassed) {
-                WindhawkUtils::RemoveWindowSubclassFromAnyThread(
-                    hWnd, TaskbarWindowSubclassProc);
-                state->windowSubclassed = false;
-            }
-            RemoveQuotaGrid(hWnd);
-        }
+        RemoveQuotaGrid(hWnd);
     } else if (message == WM_DISPLAYCHANGE && !g_unloading) {
         StartRetryInject(true);
     } else if (message == WM_SETTINGCHANGE && wParam == SPI_SETHIGHCONTRAST && !g_unloading) {
@@ -668,6 +663,8 @@ static bool KeepQuotaGrids() {
     return true;
 }
 
+// Removes the UI from every taskbar. A state it can't remove stays registered, as does one whose
+// thread has ended.
 static void RemoveAllQuotaGrids(bool waitForCompletion = false) {
     std::vector<std::pair<HWND, DWORD>> windows;
     {
@@ -675,7 +672,7 @@ static void RemoveAllQuotaGrids(bool waitForCompletion = false) {
         if (!g_uiInstances) return;
         windows.reserve(g_uiInstances->size());
         for (auto& state : *g_uiInstances) {
-            windows.push_back({state->hWnd, state->ownerThreadId});
+            if (!OwnerThreadEnded(*state)) windows.push_back({state->hWnd, state->ownerThreadId});
         }
     }
 
@@ -873,8 +870,11 @@ static void WINAPI TrayUI_StartTaskbar_Hook(void* pThis) {
     // Drop UI bound to the previous taskbar windows before injecting into the new ones.
     g_removeQuotaUiBeforeInject = true;
     StartRetryInject();
-    // This process may now own the taskbar: the fetch thread stops waiting for it.
-    if (g_refreshEvent) SetEvent(g_refreshEvent);
+    // This process may now own the taskbar: the fetch thread stops waiting for it. No cleanup send
+    // waits for this call, so unload can be closing the events: it takes this lock after setting
+    // g_unloading and before that, only ever for a moment.
+    std::lock_guard<std::mutex> lk(g_retryThreadMutex);
+    if (!g_unloading && g_refreshEvent) SetEvent(g_refreshEvent);
 }
 
 using CTaskListWnd_ComputeJumpViewPosition_t = HRESULT(WINAPI*)(void*, void*, int, winrt::Windows::Foundation::Point*,

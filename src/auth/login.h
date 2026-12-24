@@ -13,7 +13,9 @@ static std::atomic<uint64_t> g_loginAccountIdentity{0};
 static HANDLE g_loginThread = nullptr;
 static std::mutex g_loginThreadMutex;  // Guards g_loginThread handoff vs. the unload join.
 static std::atomic<HWND> g_loginWnd{nullptr};        // Sign-in window.
-static std::atomic<SOCKET> g_loginSocket{INVALID_SOCKET};  // Loopback listener (Anthropic, OpenAI).
+// Loopback listener (Anthropic, OpenAI). Only the login thread closes it: Winsock forbids closing a
+// socket while another thread is in a call on it.
+static std::atomic<SOCKET> g_loginSocket{INVALID_SOCKET};
 
 // Listens on 127.0.0.1 at the first of `ports` that binds (0: a free one Windows picks), held
 // exclusively so no other process can bind it as well (RFC 8252, B.3).

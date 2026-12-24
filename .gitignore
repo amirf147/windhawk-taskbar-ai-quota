@@ -12,3 +12,4 @@ Release/
 /tests/history/__pycache__/
 /tests/settings/.out/
 /tests/settings/__pycache__/
+/tests/unload/.out/

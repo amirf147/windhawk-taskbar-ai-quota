@@ -1,0 +1,315 @@
+// The mod's whole generated file as a DLL that host.cpp loads and unloads as Windhawk does: on an in-memory
+// Windhawk, with its requests, events, hooks and sockets watched and made to fail on demand. What could reach
+// the user is cut off: no real host, sign-in, registry key, storage, browser or notification.
+#include <winsock2.h>
+#include <windows.h>
+#include <commctrl.h>
+#include <shellapi.h>
+#include <shlobj.h>
+#include <tlhelp32.h>
+#include <unknwn.h>
+#include <winhttp.h>
+
+#ifdef GetCurrentTime
+#undef GetCurrentTime
+#endif
+#include <winrt/base.h>
+
+#include <windhawk_utils.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <map>
+#include <mutex>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "api.hpp"
+
+static Faults g_faults;
+static std::mutex g_testMutex;
+
+// ---- Windhawk
+static std::map<std::wstring, int> g_testInts;
+static std::map<std::wstring, std::wstring> g_testStrings;
+static std::vector<std::wstring> g_testLog;
+static std::wstring g_testStorage;
+static std::atomic<bool> g_testEngineGone{false};
+static void (*g_testStartTaskbar)(void*) = nullptr;
+
+// Its object behind every call is freed after the unload: a call then reads freed memory in Explorer.
+static void EngineCall() {
+    if (g_testEngineGone) g_faults.lateCalls++;
+}
+static void* __fastcall FakeGetTaskbarHost(FakeTaskBand* band, void** shared) {
+    shared[0] = band->host;
+    shared[1] = nullptr;
+    return shared;
+}
+static const BYTE kFakeFrameHeight[] = {0x48, 0x83, 0xEC, 0x28, 0x48, 0x83, 0xC1, kElementOffset};
+
+extern "C" {
+BOOL InternalWh_IsLogEnabled(void*) {
+    EngineCall();
+    return TRUE;
+}
+void InternalWh_Log(void*, PCWSTR format, va_list args) {
+    EngineCall();
+    wchar_t line[1024] = L"";
+    const int time = swprintf(line, std::size(line), L"%7llu ms, thread %5lu: ", GetTickCount64() % 10000000, GetCurrentThreadId());
+    _vsnwprintf(line + time, std::size(line) - 1 - time, format, args);
+    std::lock_guard<std::mutex> lock(g_testMutex);
+    g_testLog.push_back(line);
+}
+int InternalWh_GetIntValue(void*, PCWSTR name, int fallback) {
+    EngineCall();
+    std::lock_guard<std::mutex> lock(g_testMutex);
+    auto at = g_testInts.find(name);
+    return at == g_testInts.end() ? fallback : at->second;
+}
+BOOL InternalWh_SetIntValue(void*, PCWSTR name, int value) {
+    EngineCall();
+    std::lock_guard<std::mutex> lock(g_testMutex);
+    g_testInts[name] = value;
+    return TRUE;
+}
+size_t InternalWh_GetStringValue(void*, PCWSTR name, PWSTR buffer, size_t size) {
+    EngineCall();
+    std::lock_guard<std::mutex> lock(g_testMutex);
+    auto at = g_testStrings.find(name);
+    if (at == g_testStrings.end() || at->second.size() >= size) {
+        if (size) buffer[0] = L'\0';
+        return 0;
+    }
+    wcscpy(buffer, at->second.c_str());
+    return at->second.size();
+}
+BOOL InternalWh_SetStringValue(void*, PCWSTR name, PCWSTR value) {
+    EngineCall();
+    std::lock_guard<std::mutex> lock(g_testMutex);
+    g_testStrings[name] = value;
+    return TRUE;
+}
+size_t InternalWh_GetBinaryValue(void*, PCWSTR, void*, size_t) { return 0; }
+BOOL InternalWh_SetBinaryValue(void*, PCWSTR, const void*, size_t) { return TRUE; }
+BOOL InternalWh_DeleteValue(void*, PCWSTR name) {
+    EngineCall();
+    std::lock_guard<std::mutex> lock(g_testMutex);
+    g_testInts.erase(name);
+    g_testStrings.erase(name);
+    return TRUE;
+}
+size_t InternalWh_GetModStoragePath(void*, PWSTR buffer, size_t size) {
+    EngineCall();
+    if (g_testStorage.empty() || g_testStorage.size() >= size) return 0;
+    wcscpy(buffer, g_testStorage.c_str());
+    return g_testStorage.size();
+}
+int InternalWh_GetIntSetting(void*, PCWSTR, va_list) { return 0; }
+PCWSTR InternalWh_GetStringSetting(void*, PCWSTR, va_list) { return L""; }
+void InternalWh_FreeStringSetting(void*, PCWSTR) {}
+BOOL InternalWh_HookSymbols(void*, HMODULE, const WH_SYMBOL_HOOK* hooks, size_t count, const WH_HOOK_SYMBOLS_OPTIONS*) {
+    for (size_t i = 0; i < count; i++) {
+        const std::wstring_view name(hooks[i].symbols[0].string, hooks[i].symbols[0].length);
+        auto give = [&](const void* address) { *hooks[i].pOriginalFunction = const_cast<void*>(address); };
+        if (name.find(L"`vftable'") != name.npos) give(reinterpret_cast<void*>(kFakeVftable));
+        else if (name.find(L"::GetTaskbarHost(") != name.npos) give(reinterpret_cast<void*>(&FakeGetTaskbarHost));
+        else if (name.find(L"FrameHeight") != name.npos) give(kFakeFrameHeight);
+        else if (name.find(L"StartTaskbar") != name.npos) {
+            give(reinterpret_cast<void*>(+[](void*) {}));
+            g_testStartTaskbar = reinterpret_cast<void (*)(void*)>(hooks[i].hookFunction);
+        }
+    }
+    return TRUE;
+}
+}
+
+// ---- What the mod calls of Windows, watched or cut off
+#include "watch-http.hpp"
+
+// The events it made that are open, and those it closed.
+static std::set<HANDLE> g_testEvents, g_testClosedEvents;
+static std::atomic<HANDLE> g_testPauseEvent{nullptr}, g_testFetchEvent{nullptr};
+static HANDLE TestCreateEvent(LPSECURITY_ATTRIBUTES security, BOOL manual, BOOL set, PCWSTR name) {
+    HANDLE event = CreateEventW(security, manual, set, name);
+    std::lock_guard<std::mutex> lock(g_testMutex);
+    g_testEvents.insert(event);
+    g_testClosedEvents.erase(event);
+    return event;
+}
+static BOOL TestCloseHandle(HANDLE handle) {
+    {
+        std::lock_guard<std::mutex> lock(g_testMutex);
+        if (g_testEvents.erase(handle)) g_testClosedEvents.insert(handle);
+    }
+    return CloseHandle(handle);
+}
+static BOOL TestSetEvent(HANDLE event) {
+    if (event == g_testFetchEvent && GetCurrentThreadId() == g_faults.pausedThread) g_faults.lateSignals += *g_http.unloading;
+    if (event == g_testPauseEvent && GetCurrentThreadId() == g_faults.pausedThread) {
+        SetEvent(g_faults.paused);
+        WaitForSingleObject(g_faults.go, 60000);
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_testMutex);
+        if (g_testClosedEvents.contains(event)) {
+            g_faults.closedSignals++;
+            return FALSE;
+        }
+    }
+    return SetEvent(event);
+}
+static bool Fails(std::atomic<int>& left) {
+    for (int n = left; n > 0;) {
+        if (left.compare_exchange_weak(n, n - 1)) return true;
+    }
+    return false;
+}
+static HHOOK TestSetWindowsHookEx(int id, HOOKPROC proc, HINSTANCE module, DWORD thread) {
+    if (Fails(g_faults.hooksFail)) {
+        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+        return nullptr;
+    }
+    return SetWindowsHookExW(id, proc, module, thread);
+}
+static LRESULT TestSendMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    static const UINT cleanup = RegisterWindowMessageW(L"Windhawk_CleanupQuotaUi_" WH_MOD_ID);
+    if (message == cleanup && Fails(g_faults.cleanupsLost)) return 0;
+    return SendMessageW(window, message, wParam, lParam);
+}
+static std::map<SOCKET, DWORD> g_testListeners;
+static SOCKET TestSocket(int family, int type, int protocol) {
+    SOCKET opened = (socket)(family, type, protocol);
+    std::lock_guard<std::mutex> lock(g_testMutex);
+    g_testListeners[opened] = GetCurrentThreadId();
+    return opened;
+}
+static int TestCloseSocket(SOCKET closing) {
+    {
+        std::lock_guard<std::mutex> lock(g_testMutex);
+        if (auto opener = g_testListeners.find(closing); opener != g_testListeners.end()) {
+            g_faults.foreignSocketCloses += opener->second != GetCurrentThreadId();
+            g_testListeners.erase(opener);
+        }
+    }
+    return (closesocket)(closing);
+}
+// Every one of the user's folders is an empty one here.
+static HRESULT TestKnownFolder(REFKNOWNFOLDERID, DWORD, HANDLE, PWSTR* path) {
+    const std::wstring folder = g_testStorage + L"\\elsewhere";
+    *path = static_cast<PWSTR>(CoTaskMemAlloc((folder.size() + 1) * sizeof(wchar_t)));
+    wcscpy(*path, folder.c_str());
+    return S_OK;
+}
+#define CreateEventW TestCreateEvent
+#define CloseHandle TestCloseHandle
+#define SetEvent TestSetEvent
+#define SetWindowsHookExW TestSetWindowsHookEx
+#define SendMessageW TestSendMessage
+#define socket(family, type, protocol) TestSocket(family, type, protocol)
+#define closesocket(closing) TestCloseSocket(closing)
+#define SHGetKnownFolderPath TestKnownFolder
+#define CreateToolhelp32Snapshot(...) INVALID_HANDLE_VALUE
+#define ShellExecuteExW(...) TRUE
+#define Shell_NotifyIconW(...) TRUE
+
+#include MOD_SOURCE
+
+// ---- The interface
+// A sign-in's window, as its own procedure finds it.
+static LoginDialogState* SignInState() {
+    HWND window = g_loginWnd;
+    return window ? reinterpret_cast<LoginDialogState*>(GetWindowLongPtrW(window, GWLP_USERDATA)) : nullptr;
+}
+
+static TestApi g_testApi{
+    .prepare = [](PCWSTR storage, PCWSTR only) {
+        g_testStorage = storage;
+        g_http.unloading = &g_unloading;
+        Settings settings;
+        for (PCWSTR provider : {L"anthropic", L"openai", L"copilot", L"opencode", L"antigravity"}) {
+            if (only && wcscmp(provider, only) != 0) continue;
+            settings.accounts.push_back({provider, L"Test"});
+            if (settings.accounts.back().provider == L"antigravity") continue;
+            StoredToken token;
+            token.accessToken = L"made-up";
+            // One account has to renew its sign-in first.
+            if (settings.accounts.back().provider == L"openai") {
+                token.refreshToken = L"made-up";
+                token.expiresMs = 1;
+            }
+            SaveStoredToken(AccountIdentityHash(settings.accounts.back()), token);
+        }
+        const std::wstring json = SerializeSettings(settings);
+        Wh_SetStringValue(kSettingsStorageKey, json.c_str());
+        Wh_SetIntValue(kSettingsLengthStorageKey, int(json.size()));
+        // Its local server is known already: the user's processes aren't searched for it.
+        g_antigravityCachedInfo = {.port = 1, .secure = false, .csrfToken = L"made-up"};
+    },
+    .init = [] { return Wh_ModInit(); },
+    .afterInit = [] { Wh_ModAfterInit(); },
+    .uninit = [] { Wh_ModUninit(); },
+    .engine = [](bool there) { g_testEngineGone = !there; },
+    .startTaskbar = [] { g_testStartTaskbar(nullptr); },
+    .pauseAt =
+        [](bool fetchThread) {
+            g_testFetchEvent = g_refreshEvent;
+            g_testPauseEvent = fetchThread ? g_refreshEvent : g_injectEvent;
+        },
+    .serve =
+        [](INTERNET_PORT port, bool plain, PCWSTR host) {
+            g_http.localPort = port;
+            g_http.plain = plain;
+            g_http.host = host;
+        },
+    .http =
+        [] {
+            std::lock_guard<std::mutex> lock(g_http.mutex);
+            HttpCounts counts{g_http.opened, int(g_http.open.size()), g_http.foreignCloses, g_http.busyCloses,
+                              g_http.strayCalls, g_http.callsInUnload, 0, g_http.longestMs, g_http.longestCloseMs};
+            std::set<DWORD> callers;
+            for (const auto& [handle, watched] : g_http.open) {
+                if (watched.calls > 0) callers.insert(watched.opener);
+            }
+            counts.callers = int(callers.size());
+            return counts;
+        },
+    .refresh = [] { QueueRefresh(0); },
+    .showFlyout =
+        [] {
+            for (QuotaUiInstance* state : CurrentThreadUiInstances()) ShowAccountFlyout(*state, 0);
+        },
+    .listeners =
+        [] {
+            std::lock_guard<std::mutex> lock(g_testMutex);
+            return int(g_testListeners.size());
+        },
+    .states =
+        [] {
+            std::lock_guard<std::mutex> lock(g_uiInstancesMutex);
+            return g_uiInstances ? int(g_uiInstances->size()) : -1;
+        },
+    .references = [] { return unsigned(uint32_t(winrt::get_module_lock())); },
+    .printLog =
+        [] {
+            std::lock_guard<std::mutex> lock(g_testMutex);
+            for (const std::wstring& line : g_testLog) printf("    LOG %ls\n", line.c_str());
+        },
+    .faults = &g_faults,
+    .signIn = [](PCWSTR provider) { StartLoginByIdentity(AccountIdentityHash({provider, L"Test"})); },
+    .signInWindow = [] { return g_loginWnd.load(); },
+    .signingIn = [] { return g_loginInProgress.load(); },
+    .callback =
+        [](char* request, int size) {
+            LoginDialogState* state = SignInState();
+            sockaddr_in address{};
+            int length = sizeof(address);
+            if (!state || getsockname(state->listener, reinterpret_cast<sockaddr*>(&address), &length)) return 0;
+            snprintf(request, size, "GET %s?code=made-up&state=%s HTTP/1.1\r\nHost: localhost\r\n\r\n",
+                     state->callbackRoute.c_str(), state->expectedState.c_str());
+            return int(ntohs(address.sin_port));
+        },
+};
+
+extern "C" __declspec(dllexport) TestApi* GetTestApi() { return &g_testApi; }

@@ -9,7 +9,7 @@
 // @description:pt-BR Mostra barras configuráveis das cotas de assinaturas de agentes de IA e LLMs da Anthropic, OpenAI, Google Antigravity, GitHub Copilot e OpenCode Go na barra de tarefas do Windows 11
 // @description:ru-RU Показывает настраиваемые полосы квот подписок на ИИ-агентов и LLM от Anthropic, OpenAI, Google Antigravity, GitHub Copilot и OpenCode Go на панели задач Windows 11
 // @description:zh-CN 在 Windows 11 任务栏上以可配置的条形显示 Anthropic、OpenAI、Google Antigravity、GitHub Copilot 和 OpenCode Go 的 AI 智能体/LLM 订阅配额
-// @version         2.29.0
+// @version         2.29.1
 // @author          Cleroth
 // @github          https://github.com/Cleroth
 // @include         explorer.exe
@@ -11255,6 +11255,7 @@ enum class TaskbarEdge : uint8_t { Unknown, Bottom, Top, Left, Right };
 struct QuotaUiInstance {
     HWND hWnd = nullptr;
     DWORD ownerThreadId = 0;
+    winrt::handle ownerThread;  // Tells whether that thread still runs (OwnerThreadEnded)
     double rasterizationScale = 1.0;
     bool windowSubclassed = false;
     // Read at build: the docked edge, and on a left or right edge the taskbar's width in DIPs (0
@@ -11362,7 +11363,7 @@ static void PublishSettings(Settings settings, uint64_t oldIdentity = 0,
 
 static void StartRetryInject(bool removeExisting = false);
 static LRESULT CALLBACK TaskbarWindowSubclassProc(HWND hWnd, UINT message, WPARAM wParam,
-                                                  LPARAM lParam, DWORD_PTR refData);
+                                                  LPARAM lParam, UINT_PTR id, DWORD_PTR refData);
 
 // src/core/state.h
 // Shared runtime state, lifecycle signals, and cross-thread requests to the fetch thread, the
@@ -12223,10 +12224,14 @@ static std::string DpapiUnprotect(const std::string& b64) {
 }
 
 // src/net/http.h
-// WinHTTP requests with handle tracking so unload can cancel in-flight calls.
+// WinHTTP requests. A request belongs to the thread that makes it, which alone closes its handles:
+// WinHTTP forbids closing one while another thread is in a synchronous call on it. Unload only sets
+// g_unloading; the request gives up between two calls, so unload waits for the one under way, as
+// long as its timeouts let it.
 
-static std::mutex g_httpHandlesMutex;
-static std::vector<HINTERNET> g_httpHandles;
+// Closes its handle however the request ends, a failed allocation included. Declare a request's
+// after its connection's, and that after its session's.
+using HttpHandle = std::unique_ptr<void, decltype([](HINTERNET handle) { WinHttpCloseHandle(handle); })>;
 
 struct HttpResult {
     bool ok = false;
@@ -12234,34 +12239,6 @@ struct HttpResult {
     int retryAfterSec = 0;
     std::string body;
 };
-
-static bool TrackHttpHandle(HINTERNET h) {
-    if (!h) return false;
-    std::lock_guard<std::mutex> lk(g_httpHandlesMutex);
-    if (g_unloading) {
-        WinHttpCloseHandle(h);
-        return false;
-    }
-    g_httpHandles.push_back(h);
-    return true;
-}
-
-static bool UntrackHttpHandle(HINTERNET h) {
-    std::lock_guard<std::mutex> lk(g_httpHandlesMutex);
-    auto it = std::find(g_httpHandles.begin(), g_httpHandles.end(), h);
-    if (it == g_httpHandles.end()) return false;
-    g_httpHandles.erase(it);
-    return true;
-}
-
-static void CloseActiveHttpHandles() {
-    std::vector<HINTERNET> handles;
-    {
-        std::lock_guard<std::mutex> lk(g_httpHandlesMutex);
-        handles.swap(g_httpHandles);
-    }
-    for (auto it = handles.rbegin(); it != handles.rend(); ++it) WinHttpCloseHandle(*it);
-}
 
 // Requests carry bearer tokens, refresh tokens or a local CSRF token, which WinHTTP would send
 // unchanged to wherever a redirect points: never follow one. A request that can't turn redirects
@@ -12271,45 +12248,45 @@ static bool DisableRedirects(HINTERNET req) {
     return WinHttpSetOption(req, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy)) != FALSE;
 }
 
-// `timeoutMs` (0: the defaults) bounds each of resolving, connecting, sending and every receive,
-// and gives up on a response still arriving twice that long after the request began. It can't
-// interrupt a stage already waiting.
+// `timeoutMs` bounds each of resolving, connecting, sending and every receive, and gives up on a
+// response still arriving twice that long after the request began. 0: 5 seconds for each stage and
+// 10 for every receive, however long the whole response takes, for servers that think for long.
+// Neither can interrupt a stage already waiting. WinHTTP looks at its timeouts every 4 seconds, so a
+// stage can wait that much longer, and none of them ends headers that keep arriving bit by bit.
 static HttpResult HttpRequest(PCWSTR method, PCWSTR host, PCWSTR path, PCWSTR userAgent,
                               const std::wstring& headers, const std::string& body = {},
                               DWORD timeoutMs = 0) {
     HttpResult res;
     const ULONGLONG deadline = timeoutMs ? GetTickCount64() + 2ULL * timeoutMs : 0;
-    auto late = [&] { return deadline && GetTickCount64() > deadline; };
-    HINTERNET ses = WinHttpOpen(userAgent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-                                WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS,
-                                0);
-    if (ses && !TrackHttpHandle(ses)) ses = nullptr;
-    HINTERNET con = nullptr;
-    HINTERNET req = nullptr;
+    auto giveUp = [&] {  // Asked between two calls
+        return g_unloading || (deadline && GetTickCount64() > deadline);
+    };
+    HttpHandle ses(WinHttpOpen(userAgent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                               WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS,
+                               0));
+    HttpHandle con, req;
 
     if (ses && !g_unloading) {
         if (timeoutMs) {
-            WinHttpSetTimeouts(ses, (int)timeoutMs, (int)timeoutMs, (int)timeoutMs, (int)timeoutMs);
+            WinHttpSetTimeouts(ses.get(), (int)timeoutMs, (int)timeoutMs, (int)timeoutMs, (int)timeoutMs);
         } else {
-            WinHttpSetTimeouts(ses, 5000, 5000, 5000, 10000);
+            WinHttpSetTimeouts(ses.get(), 5000, 5000, 5000, 10000);
         }
-        con = WinHttpConnect(ses, host, INTERNET_DEFAULT_HTTPS_PORT, 0);
-        if (con && !TrackHttpHandle(con)) con = nullptr;
-        req = con ? WinHttpOpenRequest(con, method, path, nullptr,
-                                        WINHTTP_NO_REFERER,
-                                        WINHTTP_DEFAULT_ACCEPT_TYPES,
-                                        WINHTTP_FLAG_SECURE)
-                  : nullptr;
-        if (req && !TrackHttpHandle(req)) req = nullptr;
+        con.reset(WinHttpConnect(ses.get(), host, INTERNET_DEFAULT_HTTPS_PORT, 0));
+        req.reset(con ? WinHttpOpenRequest(con.get(), method, path, nullptr,
+                                           WINHTTP_NO_REFERER,
+                                           WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                           WINHTTP_FLAG_SECURE)
+                      : nullptr);
     }
 
-    if (!g_unloading && req && DisableRedirects(req) &&
-        WinHttpSendRequest(req, headers.c_str(), (DWORD)headers.size(),
+    if (!g_unloading && req && DisableRedirects(req.get()) &&
+        WinHttpSendRequest(req.get(), headers.c_str(), (DWORD)headers.size(),
                            body.empty() ? WINHTTP_NO_REQUEST_DATA : (LPVOID)body.data(),
                            (DWORD)body.size(), (DWORD)body.size(), 0) &&
-        !late() && WinHttpReceiveResponse(req, nullptr)) {
+        !giveUp() && WinHttpReceiveResponse(req.get(), nullptr)) {
         DWORD status = 0, sz = sizeof(status);
-        WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+        WinHttpQueryHeaders(req.get(), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                             WINHTTP_HEADER_NAME_BY_INDEX, &status, &sz,
                             WINHTTP_NO_HEADER_INDEX);
         res.status = (int)status;
@@ -12319,7 +12296,7 @@ static HttpResult HttpRequest(PCWSTR method, PCWSTR host, PCWSTR path, PCWSTR us
         if (res.status >= 300 && res.status < 400) {
             wchar_t location[1024]{};
             DWORD locationSz = sizeof(location);
-            if (!WinHttpQueryHeaders(req, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX,
+            if (!WinHttpQueryHeaders(req.get(), WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX,
                                      location, &locationSz, WINHTTP_NO_HEADER_INDEX)) {
                 location[0] = L'\0';
             }
@@ -12332,7 +12309,7 @@ static HttpResult HttpRequest(PCWSTR method, PCWSTR host, PCWSTR path, PCWSTR us
         constexpr ULONGLONG kMaxRetryAfterSec = 24ULL * 60 * 60;
         wchar_t ra[128]{};
         DWORD raSz = sizeof(ra);
-        if (WinHttpQueryHeaders(req, WINHTTP_QUERY_RETRY_AFTER,
+        if (WinHttpQueryHeaders(req.get(), WINHTTP_QUERY_RETRY_AFTER,
                                 WINHTTP_HEADER_NAME_BY_INDEX, ra, &raSz,
                                 WINHTTP_NO_HEADER_INDEX)) {
             if (ra[0] && !ra[wcsspn(ra, L"0123456789")]) {
@@ -12362,7 +12339,7 @@ static HttpResult HttpRequest(PCWSTR method, PCWSTR host, PCWSTR path, PCWSTR us
         bool bodyOk = true;
         for (;;) {
             DWORD available = 0;
-            if (late() || !WinHttpQueryDataAvailable(req, &available)) {
+            if (giveUp() || !WinHttpQueryDataAvailable(req.get(), &available)) {
                 bodyOk = false;
                 break;
             }
@@ -12376,7 +12353,7 @@ static HttpResult HttpRequest(PCWSTR method, PCWSTR host, PCWSTR path, PCWSTR us
             }
             res.body.resize(prev + available);
             DWORD read = 0;
-            if (late() || !WinHttpReadData(req, res.body.data() + prev, available, &read)) {
+            if (giveUp() || !WinHttpReadData(req.get(), res.body.data() + prev, available, &read)) {
                 res.body.resize(prev);
                 bodyOk = false;
                 break;
@@ -12386,10 +12363,6 @@ static HttpResult HttpRequest(PCWSTR method, PCWSTR host, PCWSTR path, PCWSTR us
         }
         res.ok = bodyOk;
     }
-
-    if (req && UntrackHttpHandle(req)) WinHttpCloseHandle(req);
-    if (con && UntrackHttpHandle(con)) WinHttpCloseHandle(con);
-    if (ses && UntrackHttpHandle(ses)) WinHttpCloseHandle(ses);
     return res;
 }
 
@@ -13112,7 +13085,9 @@ static std::atomic<uint64_t> g_loginAccountIdentity{0};
 static HANDLE g_loginThread = nullptr;
 static std::mutex g_loginThreadMutex;  // Guards g_loginThread handoff vs. the unload join.
 static std::atomic<HWND> g_loginWnd{nullptr};        // Sign-in window.
-static std::atomic<SOCKET> g_loginSocket{INVALID_SOCKET};  // Loopback listener (Anthropic, OpenAI).
+// Loopback listener (Anthropic, OpenAI). Only the login thread closes it: Winsock forbids closing a
+// socket while another thread is in a call on it.
+static std::atomic<SOCKET> g_loginSocket{INVALID_SOCKET};
 
 // Listens on 127.0.0.1 at the first of `ports` that binds (0: a free one Windows picks), held
 // exclusively so no other process can bind it as well (RFC 8252, B.3).
@@ -14834,22 +14809,21 @@ static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundSe
 static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR csrfToken,
                                    DWORD timeoutMs) {
     HttpResult res;
-    HINTERNET ses = WinHttpOpen(L"taskbar-ai-quota/0.11", WINHTTP_ACCESS_TYPE_NO_PROXY,
-                                WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    if (ses && !TrackHttpHandle(ses)) ses = nullptr;
-    HINTERNET con = nullptr;
-    HINTERNET req = nullptr;
+    // Declared before the request's handle: WinHTTP can read it until that is closed.
+    std::string body =
+        R"({"metadata":{"ideName":"antigravity","extensionName":"antigravity","ideVersion":"unknown","locale":"en"}})";
+    HttpHandle ses(WinHttpOpen(L"taskbar-ai-quota/0.11", WINHTTP_ACCESS_TYPE_NO_PROXY,
+                               WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
+    HttpHandle con, req;
 
     if (ses && !g_unloading) {
-        WinHttpSetTimeouts(ses, timeoutMs, timeoutMs, timeoutMs, timeoutMs);
-        con = WinHttpConnect(ses, L"127.0.0.1", (INTERNET_PORT)port, 0);
-        if (con && !TrackHttpHandle(con)) con = nullptr;
-        req = con ? WinHttpOpenRequest(con, L"POST", path, nullptr,
-                                         WINHTTP_NO_REFERER,
-                                         WINHTTP_DEFAULT_ACCEPT_TYPES,
-                                         secure ? WINHTTP_FLAG_SECURE : 0)
-                  : nullptr;
-        if (req && !TrackHttpHandle(req)) req = nullptr;
+        WinHttpSetTimeouts(ses.get(), timeoutMs, timeoutMs, timeoutMs, timeoutMs);
+        con.reset(WinHttpConnect(ses.get(), L"127.0.0.1", (INTERNET_PORT)port, 0));
+        req.reset(con ? WinHttpOpenRequest(con.get(), L"POST", path, nullptr,
+                                           WINHTTP_NO_REFERER,
+                                           WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                           secure ? WINHTTP_FLAG_SECURE : 0)
+                      : nullptr);
     }
 
     if (req && secure) {
@@ -14857,11 +14831,9 @@ static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR cs
                       SECURITY_FLAG_IGNORE_CERT_DATE_INVALID |
                       SECURITY_FLAG_IGNORE_CERT_CN_INVALID |
                       SECURITY_FLAG_IGNORE_CERT_WRONG_USAGE;
-        WinHttpSetOption(req, WINHTTP_OPTION_SECURITY_FLAGS, &flags, sizeof(flags));
+        WinHttpSetOption(req.get(), WINHTTP_OPTION_SECURITY_FLAGS, &flags, sizeof(flags));
     }
 
-    std::string body =
-        R"({"metadata":{"ideName":"antigravity","extensionName":"antigravity","ideVersion":"unknown","locale":"en"}})";
     std::wstring headers = L"Content-Type: application/json\r\nConnect-Protocol-Version: 1\r\n";  // i18n-en
     if (csrfToken && *csrfToken) {
         headers += L"X-Codeium-Csrf-Token: ";
@@ -14869,12 +14841,12 @@ static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR cs
         headers += L"\r\n";
     }
 
-    if (!g_unloading && req && DisableRedirects(req) &&
-        WinHttpSendRequest(req, headers.c_str(), (DWORD)headers.size(),
+    if (!g_unloading && req && DisableRedirects(req.get()) &&
+        WinHttpSendRequest(req.get(), headers.c_str(), (DWORD)headers.size(),
                            (LPVOID)body.data(), (DWORD)body.size(), (DWORD)body.size(), 0) &&
-        WinHttpReceiveResponse(req, nullptr)) {
+        !g_unloading && WinHttpReceiveResponse(req.get(), nullptr)) {
         DWORD status = 0, sz = sizeof(status);
-        WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+        WinHttpQueryHeaders(req.get(), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                             WINHTTP_HEADER_NAME_BY_INDEX, &status, &sz,
                             WINHTTP_NO_HEADER_INDEX);
         res.status = (int)status;
@@ -14882,13 +14854,13 @@ static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR cs
         bool bodyOk = true;
         for (;;) {
             DWORD available = 0;
-            if (!WinHttpQueryDataAvailable(req, &available)) { bodyOk = false; break; }
+            if (g_unloading || !WinHttpQueryDataAvailable(req.get(), &available)) { bodyOk = false; break; }
             if (!available) break;
             size_t prev = res.body.size();
             if (available > 2 * 1024 * 1024 - prev) { bodyOk = false; break; }
             res.body.resize(prev + available);
             DWORD read = 0;
-            if (!WinHttpReadData(req, res.body.data() + prev, available, &read)) {
+            if (g_unloading || !WinHttpReadData(req.get(), res.body.data() + prev, available, &read)) {
                 res.body.resize(prev); bodyOk = false; break;
             }
             res.body.resize(prev + read);
@@ -14896,10 +14868,6 @@ static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR cs
         }
         res.ok = bodyOk;
     }
-
-    if (req && UntrackHttpHandle(req)) WinHttpCloseHandle(req);
-    if (con && UntrackHttpHandle(con)) WinHttpCloseHandle(con);
-    if (ses && UntrackHttpHandle(ses)) WinHttpCloseHandle(ses);
     return res;
 }
 
@@ -19290,6 +19258,12 @@ static QuotaUiInstance* FindUiState(HWND hWnd) {
     return nullptr;
 }
 
+// Whether a state's thread has ended, and with it everything that could still call into the state's
+// XAML. One that can't be told counts as running.
+static bool OwnerThreadEnded(const QuotaUiInstance& state) {
+    return WaitForSingleObject(state.ownerThread.get(), 0) == WAIT_OBJECT_0;
+}
+
 static void EraseUiState(HWND hWnd) {
     std::unique_ptr<QuotaUiInstance> removed;
     {
@@ -19309,9 +19283,9 @@ static void EraseUiState(HWND hWnd) {
                            std::memory_order_release);
     }
 
-    if (removed->windowSubclassed && removed->hWnd && IsWindow(removed->hWnd)) {
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(
-            removed->hWnd, TaskbarWindowSubclassProc);
+    // Unless its handle has gone to another thread's window since.
+    if (removed->windowSubclassed && GetWindowThreadProcessId(removed->hWnd, nullptr) == GetCurrentThreadId()) {
+        RemoveWindowSubclass(removed->hWnd, TaskbarWindowSubclassProc, 0);
         removed->windowSubclassed = false;
     }
     removed.reset();
@@ -27249,6 +27223,7 @@ static bool InjectQuotaGrid(HWND hWnd) {
             auto newState = std::make_unique<QuotaUiInstance>();
             newState->hWnd = hWnd;
             newState->ownerThreadId = ownerThreadId;
+            newState->ownerThread.attach(OpenThread(SYNCHRONIZE, FALSE, ownerThreadId));
             {
                 std::lock_guard<std::mutex> lk(g_uiInstancesMutex);
                 if (g_uiInstances) {
@@ -27257,8 +27232,7 @@ static bool InjectQuotaGrid(HWND hWnd) {
                 }
             }
             if (!state) return fail(L"UI state registry unavailable");  // i18n-en: log text
-            if (!WindhawkUtils::SetWindowSubclassFromAnyThread(
-                    hWnd, TaskbarWindowSubclassProc, 0)) {
+            if (!SetWindowSubclass(hWnd, TaskbarWindowSubclassProc, 0, 0)) {
                 EraseUiState(hWnd);
                 state = nullptr;
                 return fail(L"window subclass failed");  // i18n-en: log text
@@ -27475,23 +27449,18 @@ static void ReleaseQuotaUiState(HWND hWnd) {
     std::erase_if(g_sideTaskbars, [&](const SideTaskbarRecord& record) { return record.hWnd == hWnd; });
 }
 
+// Set and removed only by the window's own thread.
 static LRESULT CALLBACK TaskbarWindowSubclassProc(HWND hWnd, UINT message, WPARAM wParam,
-                                                  LPARAM lParam, DWORD_PTR) {
+                                                  LPARAM lParam, UINT_PTR, DWORD_PTR) {
     if (message == WM_NCDESTROY) {
-        // Windhawk's wrapper has already removed the subclass. The XAML tree is dying, so only
-        // revoke callbacks and release references; don't mutate its columns.
+        // A subclass has to go before its window does. The XAML tree is dying, so only revoke
+        // callbacks and release references; don't mutate its columns.
+        RemoveWindowSubclass(hWnd, TaskbarWindowSubclassProc, 0);
         if (auto* state = FindUiState(hWnd)) state->windowSubclassed = false;
         ReleaseQuotaUiState(hWnd);
     } else if (message == GetQuotaCleanupMessage()) {
         // Fallback when installing a temporary marshal hook fails during unload.
-        if (auto* state = FindUiState(hWnd)) {
-            if (state->windowSubclassed) {
-                WindhawkUtils::RemoveWindowSubclassFromAnyThread(
-                    hWnd, TaskbarWindowSubclassProc);
-                state->windowSubclassed = false;
-            }
-            RemoveQuotaGrid(hWnd);
-        }
+        RemoveQuotaGrid(hWnd);
     } else if (message == WM_DISPLAYCHANGE && !g_unloading) {
         StartRetryInject(true);
     } else if (message == WM_SETTINGCHANGE && wParam == SPI_SETHIGHCONTRAST && !g_unloading) {
@@ -27577,6 +27546,8 @@ static bool KeepQuotaGrids() {
     return true;
 }
 
+// Removes the UI from every taskbar. A state it can't remove stays registered, as does one whose
+// thread has ended.
 static void RemoveAllQuotaGrids(bool waitForCompletion = false) {
     std::vector<std::pair<HWND, DWORD>> windows;
     {
@@ -27584,7 +27555,7 @@ static void RemoveAllQuotaGrids(bool waitForCompletion = false) {
         if (!g_uiInstances) return;
         windows.reserve(g_uiInstances->size());
         for (auto& state : *g_uiInstances) {
-            windows.push_back({state->hWnd, state->ownerThreadId});
+            if (!OwnerThreadEnded(*state)) windows.push_back({state->hWnd, state->ownerThreadId});
         }
     }
 
@@ -27782,8 +27753,11 @@ static void WINAPI TrayUI_StartTaskbar_Hook(void* pThis) {
     // Drop UI bound to the previous taskbar windows before injecting into the new ones.
     g_removeQuotaUiBeforeInject = true;
     StartRetryInject();
-    // This process may now own the taskbar: the fetch thread stops waiting for it.
-    if (g_refreshEvent) SetEvent(g_refreshEvent);
+    // This process may now own the taskbar: the fetch thread stops waiting for it. No cleanup send
+    // waits for this call, so unload can be closing the events: it takes this lock after setting
+    // g_unloading and before that, only ever for a moment.
+    std::lock_guard<std::mutex> lk(g_retryThreadMutex);
+    if (!g_unloading && g_refreshEvent) SetEvent(g_refreshEvent);
 }
 
 using CTaskListWnd_ComputeJumpViewPosition_t = HRESULT(WINAPI*)(void*, void*, int, winrt::Windows::Foundation::Point*,
@@ -45158,7 +45132,12 @@ static bool g_winsockStarted = false;
 
 BOOL Wh_ModInit() {
     Wh_Log(L"Init");
-    g_unloading = false;
+    // Windhawk loads the same file again while Explorer still holds parts of its last run
+    // (Wh_ModUninit): starting would bring those back to life.
+    if (g_unloading) {
+        Wh_Log(L"Parts of an earlier run couldn't be removed from the taskbar; restart Explorer to load the mod again");
+        return FALSE;
+    }
     g_refreshRequests.clear();
     g_refreshGeneration = 0;
     g_uiInjected.store(false, std::memory_order_release);
@@ -45253,10 +45232,10 @@ void Wh_ModAfterInit() {
 
 void Wh_ModUninit() {
     Wh_Log(L"Uninit");
+    // Every worker and callback stops. Requests under way end by themselves (net/http.h).
     g_unloading = true;
     g_uiInjected.store(false, std::memory_order_release);
     if (g_stopEvent) SetEvent(g_stopEvent);
-    CloseActiveHttpHandles();
     CloseHistoryWindow();
 
     g_settingsWindowCancelRequested = true;
@@ -45275,18 +45254,20 @@ void Wh_ModUninit() {
     }
     g_settingsWindow.store(nullptr);
 
-    // Unblock an in-flight sign-in: close the sign-in window and the loopback listener so the
-    // login thread falls out of its message loop, then join it. The lock pairs with
-    // StartLogin (g_unloading is already set) so a concurrent click can't spawn a thread we miss.
+    // End an in-flight sign-in: close its window so the login thread falls out of its message loop,
+    // then join it; it closes its own listener and request. The lock pairs with StartLogin
+    // (g_unloading is already set) so a concurrent click can't spawn a thread we miss, and is
+    // released before the wait: that click is on a taskbar thread.
+    HANDLE loginThread = nullptr;
     {
         std::lock_guard<std::mutex> lk(g_loginThreadMutex);
         if (HWND loginWnd = g_loginWnd.load()) PostMessageW(loginWnd, WM_CLOSE, 0, 0);
-        if (SOCKET s = g_loginSocket.exchange(INVALID_SOCKET); s != INVALID_SOCKET) closesocket(s);
-        if (g_loginThread) {
-            WaitForSingleObject(g_loginThread, INFINITE);
-            CloseHandle(g_loginThread);
-            g_loginThread = nullptr;
-        }
+        loginThread = g_loginThread;
+        g_loginThread = nullptr;
+    }
+    if (loginThread) {
+        WaitForSingleObject(loginThread, INFINITE);
+        CloseHandle(loginThread);
     }
     g_loginAccountIdentity.store(0);
     g_loginInProgress.store(false);
@@ -45304,6 +45285,8 @@ void Wh_ModUninit() {
         CloseHandle(thread);
     }
 
+    // Never waits under this lock: a taskbar thread can want it. Whatever took it before is done
+    // with the events; whatever takes it later sees g_unloading and leaves them alone.
     HANDLE retryThread = nullptr;
     {
         std::lock_guard<std::mutex> lk(g_retryThreadMutex);
@@ -45346,32 +45329,56 @@ void Wh_ModUninit() {
     }
 
     // All worker threads that can issue finite taskbar marshals are joined. These synchronous
-    // cleanup sends are the final per-UI-thread lifetime barrier before the DLL can unload.
-    RemoveAllQuotaGrids(true);
+    // cleanup sends are the final per-UI-thread lifetime barrier before the DLL can unload. UI that
+    // a running thread doesn't give up within about 2 seconds of tries can still call this code,
+    // which then stays loaded until Explorer ends: with g_unloading set its callbacks return, and
+    // none may log or call Windhawk, whose part of the mod is gone.
+    bool kept = false;
+    for (int attempt = 1;; attempt++) {
+        try {
+            RemoveAllQuotaGrids(true);
+        } catch (...) {}  // Out of memory: another try
+        {
+            std::lock_guard<std::mutex> lk(g_uiInstancesMutex);
+            kept = g_uiInstances && std::any_of(g_uiInstances->begin(), g_uiInstances->end(),
+                                                [](const auto& state) { return !OwnerThreadEnded(*state); });
+        }
+        if (!kept) break;
+        HMODULE module = nullptr;
+        if (attempt >= 20 && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                                                reinterpret_cast<PCWSTR>(&TaskbarWindowSubclassProc), &module)) {
+            Wh_Log(L"A taskbar thread kept the mod's UI; the mod stays in memory, stopped, until Explorer restarts");
+            break;
+        }
+        Sleep(100);
+    }
     ClearPlacementRecords();
 
-    // A taskbar thread that terminated without window teardown has no owner thread left for its
-    // XAML releases. Leak those unreachable states rather than release them under loader lock.
+    // Only a state's own thread may release its XAML. A thread that ended without window teardown
+    // never will, nor one that kept its UI: leak those states.
     {
         std::lock_guard<std::mutex> lk(g_uiInstancesMutex);
         if (g_uiInstances && !g_uiInstances->empty()) {
-            Wh_Log(L"Leaking %zu orphaned UI state(s) after owner thread exit",
-                   g_uiInstances->size());
-            for (auto& state : *g_uiInstances) state.release();
+            Wh_Log(L"Leaking %zu UI state(s)", g_uiInstances->size());
+            for (auto& state : *g_uiInstances) state.release()->ownerThread.close();
+        } else if (const uint32_t held = winrt::get_module_lock()) {
+            Wh_Log(L"WinRT still holds %u callbacks or objects of the mod", held);
         }
         g_uiInstances.reset();
     }
 
+    if (g_winsockStarted) {
+        WSACleanup();
+        g_winsockStarted = false;
+    }
+    // Kept code can still be on its way to signal an event.
+    if (kept) return;
     if (g_stopEvent) CloseHandle(g_stopEvent);
     if (g_refreshEvent) CloseHandle(g_refreshEvent);
     if (g_injectEvent) CloseHandle(g_injectEvent);
     g_stopEvent = nullptr;
     g_refreshEvent = nullptr;
     g_injectEvent = nullptr;
-    if (g_winsockStarted) {
-        WSACleanup();
-        g_winsockStarted = false;
-    }
     if (g_mtaUsageCookie) {
         g_coDecrementMTAUsage(g_mtaUsageCookie);
         g_mtaUsageCookie = nullptr;

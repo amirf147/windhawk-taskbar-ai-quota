@@ -9,7 +9,7 @@
 // @description:pt-BR Mostra barras configuráveis das cotas de assinaturas de agentes de IA e LLMs da Anthropic, OpenAI, Google Antigravity, GitHub Copilot e OpenCode Go na barra de tarefas do Windows 11
 // @description:ru-RU Показывает настраиваемые полосы квот подписок на ИИ-агентов и LLM от Anthropic, OpenAI, Google Antigravity, GitHub Copilot и OpenCode Go на панели задач Windows 11
 // @description:zh-CN 在 Windows 11 任务栏上以可配置的条形显示 Anthropic、OpenAI、Google Antigravity、GitHub Copilot 和 OpenCode Go 的 AI 智能体/LLM 订阅配额
-// @version         2.29.0
+// @version         2.29.1
 // @author          Cleroth
 // @github          https://github.com/Cleroth
 // @include         explorer.exe
@@ -440,7 +440,12 @@ static bool g_winsockStarted = false;
 
 BOOL Wh_ModInit() {
     Wh_Log(L"Init");
-    g_unloading = false;
+    // Windhawk loads the same file again while Explorer still holds parts of its last run
+    // (Wh_ModUninit): starting would bring those back to life.
+    if (g_unloading) {
+        Wh_Log(L"Parts of an earlier run couldn't be removed from the taskbar; restart Explorer to load the mod again");
+        return FALSE;
+    }
     g_refreshRequests.clear();
     g_refreshGeneration = 0;
     g_uiInjected.store(false, std::memory_order_release);
@@ -535,10 +540,10 @@ void Wh_ModAfterInit() {
 
 void Wh_ModUninit() {
     Wh_Log(L"Uninit");
+    // Every worker and callback stops. Requests under way end by themselves (net/http.h).
     g_unloading = true;
     g_uiInjected.store(false, std::memory_order_release);
     if (g_stopEvent) SetEvent(g_stopEvent);
-    CloseActiveHttpHandles();
     CloseHistoryWindow();
 
     g_settingsWindowCancelRequested = true;
@@ -557,18 +562,20 @@ void Wh_ModUninit() {
     }
     g_settingsWindow.store(nullptr);
 
-    // Unblock an in-flight sign-in: close the sign-in window and the loopback listener so the
-    // login thread falls out of its message loop, then join it. The lock pairs with
-    // StartLogin (g_unloading is already set) so a concurrent click can't spawn a thread we miss.
+    // End an in-flight sign-in: close its window so the login thread falls out of its message loop,
+    // then join it; it closes its own listener and request. The lock pairs with StartLogin
+    // (g_unloading is already set) so a concurrent click can't spawn a thread we miss, and is
+    // released before the wait: that click is on a taskbar thread.
+    HANDLE loginThread = nullptr;
     {
         std::lock_guard<std::mutex> lk(g_loginThreadMutex);
         if (HWND loginWnd = g_loginWnd.load()) PostMessageW(loginWnd, WM_CLOSE, 0, 0);
-        if (SOCKET s = g_loginSocket.exchange(INVALID_SOCKET); s != INVALID_SOCKET) closesocket(s);
-        if (g_loginThread) {
-            WaitForSingleObject(g_loginThread, INFINITE);
-            CloseHandle(g_loginThread);
-            g_loginThread = nullptr;
-        }
+        loginThread = g_loginThread;
+        g_loginThread = nullptr;
+    }
+    if (loginThread) {
+        WaitForSingleObject(loginThread, INFINITE);
+        CloseHandle(loginThread);
     }
     g_loginAccountIdentity.store(0);
     g_loginInProgress.store(false);
@@ -586,6 +593,8 @@ void Wh_ModUninit() {
         CloseHandle(thread);
     }
 
+    // Never waits under this lock: a taskbar thread can want it. Whatever took it before is done
+    // with the events; whatever takes it later sees g_unloading and leaves them alone.
     HANDLE retryThread = nullptr;
     {
         std::lock_guard<std::mutex> lk(g_retryThreadMutex);
@@ -628,32 +637,56 @@ void Wh_ModUninit() {
     }
 
     // All worker threads that can issue finite taskbar marshals are joined. These synchronous
-    // cleanup sends are the final per-UI-thread lifetime barrier before the DLL can unload.
-    RemoveAllQuotaGrids(true);
+    // cleanup sends are the final per-UI-thread lifetime barrier before the DLL can unload. UI that
+    // a running thread doesn't give up within about 2 seconds of tries can still call this code,
+    // which then stays loaded until Explorer ends: with g_unloading set its callbacks return, and
+    // none may log or call Windhawk, whose part of the mod is gone.
+    bool kept = false;
+    for (int attempt = 1;; attempt++) {
+        try {
+            RemoveAllQuotaGrids(true);
+        } catch (...) {}  // Out of memory: another try
+        {
+            std::lock_guard<std::mutex> lk(g_uiInstancesMutex);
+            kept = g_uiInstances && std::any_of(g_uiInstances->begin(), g_uiInstances->end(),
+                                                [](const auto& state) { return !OwnerThreadEnded(*state); });
+        }
+        if (!kept) break;
+        HMODULE module = nullptr;
+        if (attempt >= 20 && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                                                reinterpret_cast<PCWSTR>(&TaskbarWindowSubclassProc), &module)) {
+            Wh_Log(L"A taskbar thread kept the mod's UI; the mod stays in memory, stopped, until Explorer restarts");
+            break;
+        }
+        Sleep(100);
+    }
     ClearPlacementRecords();
 
-    // A taskbar thread that terminated without window teardown has no owner thread left for its
-    // XAML releases. Leak those unreachable states rather than release them under loader lock.
+    // Only a state's own thread may release its XAML. A thread that ended without window teardown
+    // never will, nor one that kept its UI: leak those states.
     {
         std::lock_guard<std::mutex> lk(g_uiInstancesMutex);
         if (g_uiInstances && !g_uiInstances->empty()) {
-            Wh_Log(L"Leaking %zu orphaned UI state(s) after owner thread exit",
-                   g_uiInstances->size());
-            for (auto& state : *g_uiInstances) state.release();
+            Wh_Log(L"Leaking %zu UI state(s)", g_uiInstances->size());
+            for (auto& state : *g_uiInstances) state.release()->ownerThread.close();
+        } else if (const uint32_t held = winrt::get_module_lock()) {
+            Wh_Log(L"WinRT still holds %u callbacks or objects of the mod", held);
         }
         g_uiInstances.reset();
     }
 
+    if (g_winsockStarted) {
+        WSACleanup();
+        g_winsockStarted = false;
+    }
+    // Kept code can still be on its way to signal an event.
+    if (kept) return;
     if (g_stopEvent) CloseHandle(g_stopEvent);
     if (g_refreshEvent) CloseHandle(g_refreshEvent);
     if (g_injectEvent) CloseHandle(g_injectEvent);
     g_stopEvent = nullptr;
     g_refreshEvent = nullptr;
     g_injectEvent = nullptr;
-    if (g_winsockStarted) {
-        WSACleanup();
-        g_winsockStarted = false;
-    }
     if (g_mtaUsageCookie) {
         g_coDecrementMTAUsage(g_mtaUsageCookie);
         g_mtaUsageCookie = nullptr;

@@ -21,9 +21,9 @@ Windhawk mod that draws AI subscription quota bars on the Windows 11 taskbar; it
 - The catalog readme is the `WindhawkModReadme` block in `src/taskbar-ai-quota.cpp`; it hot-links
   `screenshots/*.png` from `master`. The catalog archives each image URL once and fails a PR whose
   image changed: a replaced screenshot needs a new filename.
-- Test suites: [tests/history/AGENTS.md](tests/history/AGENTS.md) (usage-history domain) and
+- Test suites: [tests/history/AGENTS.md](tests/history/AGENTS.md) (usage-history domain),
   [tests/settings/AGENTS.md](tests/settings/AGENTS.md) (windows, toolkit host, status pages,
-  sign-in controls).
+  sign-in controls) and [tests/unload/AGENTS.md](tests/unload/AGENTS.md) (turning the mod off).
 - Catalog updates (PR rules, changelog, workflow, AI review):
   [docs/catalog-publishing.md](docs/catalog-publishing.md).
 - Contributors: when a commit credits someone new (`Co-authored-by`, or work taken from their
@@ -84,6 +84,9 @@ Tests compile with bundled clang, never `msbuild`/`vstest.console`.
   settings, usage history and sign-in windows, the toolkit host and the status-page parser. Its
   full run includes `check-mod.ps1`'s check; `--popup-interactive` and `--tooltip-interactive`
   run by hand.
+- `python tests/unload/run.py`: turning the mod off during requests, sign-ins, failing taskbar
+  cleanup and taskbar restarts, in a stand-in for Explorer. Run it after changing load, unload,
+  requests or injection.
 - `python tests/i18n/check.py`: catalogs against the message keys in `src/` (self-test:
   `tests/i18n/test_check.py`); guide: [src/i18n/AGENTS.md](src/i18n/AGENTS.md#checker).
 - A full integration check still requires Windhawk loading the mod into `explorer.exe`.

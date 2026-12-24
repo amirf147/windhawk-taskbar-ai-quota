@@ -378,6 +378,7 @@ enum class TaskbarEdge : uint8_t { Unknown, Bottom, Top, Left, Right };
 struct QuotaUiInstance {
     HWND hWnd = nullptr;
     DWORD ownerThreadId = 0;
+    winrt::handle ownerThread;  // Tells whether that thread still runs (OwnerThreadEnded)
     double rasterizationScale = 1.0;
     bool windowSubclassed = false;
     // Read at build: the docked edge, and on a left or right edge the taskbar's width in DIPs (0

@@ -385,22 +385,21 @@ static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundSe
 static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR csrfToken,
                                    DWORD timeoutMs) {
     HttpResult res;
-    HINTERNET ses = WinHttpOpen(L"taskbar-ai-quota/0.11", WINHTTP_ACCESS_TYPE_NO_PROXY,
-                                WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    if (ses && !TrackHttpHandle(ses)) ses = nullptr;
-    HINTERNET con = nullptr;
-    HINTERNET req = nullptr;
+    // Declared before the request's handle: WinHTTP can read it until that is closed.
+    std::string body =
+        R"({"metadata":{"ideName":"antigravity","extensionName":"antigravity","ideVersion":"unknown","locale":"en"}})";
+    HttpHandle ses(WinHttpOpen(L"taskbar-ai-quota/0.11", WINHTTP_ACCESS_TYPE_NO_PROXY,
+                               WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
+    HttpHandle con, req;
 
     if (ses && !g_unloading) {
-        WinHttpSetTimeouts(ses, timeoutMs, timeoutMs, timeoutMs, timeoutMs);
-        con = WinHttpConnect(ses, L"127.0.0.1", (INTERNET_PORT)port, 0);
-        if (con && !TrackHttpHandle(con)) con = nullptr;
-        req = con ? WinHttpOpenRequest(con, L"POST", path, nullptr,
-                                         WINHTTP_NO_REFERER,
-                                         WINHTTP_DEFAULT_ACCEPT_TYPES,
-                                         secure ? WINHTTP_FLAG_SECURE : 0)
-                  : nullptr;
-        if (req && !TrackHttpHandle(req)) req = nullptr;
+        WinHttpSetTimeouts(ses.get(), timeoutMs, timeoutMs, timeoutMs, timeoutMs);
+        con.reset(WinHttpConnect(ses.get(), L"127.0.0.1", (INTERNET_PORT)port, 0));
+        req.reset(con ? WinHttpOpenRequest(con.get(), L"POST", path, nullptr,
+                                           WINHTTP_NO_REFERER,
+                                           WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                           secure ? WINHTTP_FLAG_SECURE : 0)
+                      : nullptr);
     }
 
     if (req && secure) {
@@ -408,11 +407,9 @@ static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR cs
                       SECURITY_FLAG_IGNORE_CERT_DATE_INVALID |
                       SECURITY_FLAG_IGNORE_CERT_CN_INVALID |
                       SECURITY_FLAG_IGNORE_CERT_WRONG_USAGE;
-        WinHttpSetOption(req, WINHTTP_OPTION_SECURITY_FLAGS, &flags, sizeof(flags));
+        WinHttpSetOption(req.get(), WINHTTP_OPTION_SECURITY_FLAGS, &flags, sizeof(flags));
     }
 
-    std::string body =
-        R"({"metadata":{"ideName":"antigravity","extensionName":"antigravity","ideVersion":"unknown","locale":"en"}})";
     std::wstring headers = L"Content-Type: application/json\r\nConnect-Protocol-Version: 1\r\n";  // i18n-en
     if (csrfToken && *csrfToken) {
         headers += L"X-Codeium-Csrf-Token: ";
@@ -420,12 +417,12 @@ static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR cs
         headers += L"\r\n";
     }
 
-    if (!g_unloading && req && DisableRedirects(req) &&
-        WinHttpSendRequest(req, headers.c_str(), (DWORD)headers.size(),
+    if (!g_unloading && req && DisableRedirects(req.get()) &&
+        WinHttpSendRequest(req.get(), headers.c_str(), (DWORD)headers.size(),
                            (LPVOID)body.data(), (DWORD)body.size(), (DWORD)body.size(), 0) &&
-        WinHttpReceiveResponse(req, nullptr)) {
+        !g_unloading && WinHttpReceiveResponse(req.get(), nullptr)) {
         DWORD status = 0, sz = sizeof(status);
-        WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+        WinHttpQueryHeaders(req.get(), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                             WINHTTP_HEADER_NAME_BY_INDEX, &status, &sz,
                             WINHTTP_NO_HEADER_INDEX);
         res.status = (int)status;
@@ -433,13 +430,13 @@ static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR cs
         bool bodyOk = true;
         for (;;) {
             DWORD available = 0;
-            if (!WinHttpQueryDataAvailable(req, &available)) { bodyOk = false; break; }
+            if (g_unloading || !WinHttpQueryDataAvailable(req.get(), &available)) { bodyOk = false; break; }
             if (!available) break;
             size_t prev = res.body.size();
             if (available > 2 * 1024 * 1024 - prev) { bodyOk = false; break; }
             res.body.resize(prev + available);
             DWORD read = 0;
-            if (!WinHttpReadData(req, res.body.data() + prev, available, &read)) {
+            if (g_unloading || !WinHttpReadData(req.get(), res.body.data() + prev, available, &read)) {
                 res.body.resize(prev); bodyOk = false; break;
             }
             res.body.resize(prev + read);
@@ -447,10 +444,6 @@ static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR cs
         }
         res.ok = bodyOk;
     }
-
-    if (req && UntrackHttpHandle(req)) WinHttpCloseHandle(req);
-    if (con && UntrackHttpHandle(con)) WinHttpCloseHandle(con);
-    if (ses && UntrackHttpHandle(ses)) WinHttpCloseHandle(ses);
     return res;
 }
 

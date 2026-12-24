@@ -17,4 +17,4 @@ static void PublishSettings(Settings settings, uint64_t oldIdentity = 0,
 
 static void StartRetryInject(bool removeExisting = false);
 static LRESULT CALLBACK TaskbarWindowSubclassProc(HWND hWnd, UINT message, WPARAM wParam,
-                                                  LPARAM lParam, DWORD_PTR refData);
+                                                  LPARAM lParam, UINT_PTR id, DWORD_PTR refData);

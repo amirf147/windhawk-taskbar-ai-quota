@@ -8,7 +8,7 @@ Each file opens with a comment naming what it holds.
 
 - `core/`: the shared model, settings and runtime state, JSON, crypto (DPAPI), the UI language,
   this Windows user's storage (`core/user-storage.h`), account errors, forward declarations.
-- `net/`: WinHTTP with handle tracking. `providers/`: each provider's usage requests and parsing.
+- `net/`: WinHTTP requests. `providers/`: each provider's usage requests and parsing.
 - `auth/`: OAuth clients, the token store, the sign-in thread and window.
 - `fetch/`: the polling loop, threshold notifications, provider status pages.
 - `taskbar/`: XAML injection and placement, quota grids and tiles, the meter model and the work
@@ -131,12 +131,17 @@ first, then reads/updates XAML.
 - Manual refreshes queue in `g_refreshRequests` (under the leaf `g_refreshMutex`): one entry per
   identity (0: every account), stamped with `g_refreshGeneration`. A round removes only the
   entries it started with; never replace or drop another account's request.
-- Track in-flight WinHTTP handles with `TrackHttpHandle` so `Wh_ModUninit` can cancel them via
-  `CloseActiveHttpHandles`; untracked network code can hang unload.
+- A WinHTTP handle or socket is closed only by the thread that uses it: both forbid closing one
+  during another thread's call on it. Hold a request's handles in `HttpHandle`s (`net/http.h`) and
+  check `g_unloading` between two calls: unload waits for the one under way, as long as its timeouts
+  let it. Measured on a dead connection: 5 to 9 s, or 10 to 15 s when the server took the connection
+  and never answers. Slow stages add up, and no timeout ends headers that keep arriving bit by bit.
+  Don't shorten the timeouts: the servers can think for long.
 - A sign-in blocks on the sign-in window's message loop with no timeout. Unload unblocks it by
-  posting `WM_CLOSE` to `g_loginWnd` and closing `g_loginSocket`, then joins `g_loginThread`.
+  posting `WM_CLOSE` to `g_loginWnd`, then joins `g_loginThread`, which closes its own listener.
   A new sign-in starts only after the previous login thread has exited. Keep this path intact
   when changing the login flow.
+- Unload never waits for a thread while holding a lock: a taskbar thread can want it.
 - Teardown lifetime barrier: join every worker that can issue finite marshals before
   `RemoveAllQuotaGrids(true)`. A finite marshal may discard only an unclaimed payload; once the
   target claims it, wait for completion. Never add a timeout that lets the DLL unload while a
@@ -145,6 +150,9 @@ first, then reads/updates XAML.
   the fetch thread); they never marshal themselves. The taskbar edge watch (`WatchTaskbarEdge`,
   owner-thread XAML handlers) may only give back the room beside Start, close the flyout and
   collapse the bars before requesting a rebuild the same way.
+- The cleanup sends don't wait for a call of the taskbar startup hook, so one can still run while
+  unload closes the events: it signals them only under `g_retryThreadMutex`, after checking
+  `g_unloading` there.
 - Check `g_unloading` in loops and before slow/marshaled work.
 - The current UI language (`core/language.h`: `g_language`, an immutable registry entry) is read
   lock-free by any thread and written only under `g_configEditMutex` (and at init). Native code
@@ -171,6 +179,11 @@ first, then reads/updates XAML.
 - Unload must stay clean: set `g_unloading`, signal `g_stopEvent`, close+join history and
   settings, unblock+join the login thread, join link launches, join the retry/fetch threads,
   remove injected UI, delete the tray icon, `WSACleanup`.
+- UI that a taskbar thread doesn't give up (`Wh_ModUninit`: 20 tries 100 ms apart, its thread still
+  running) keeps the DLL loaded until Explorer restarts, with `g_unloading` set. So no XAML handler,
+  timer or window procedure may log or call Windhawk, whose object is freed, or use what unload
+  released, once it is set. Turning the mod on again loads the same file, which `Wh_ModInit`
+  refuses; an updated or recompiled mod is another file and loads beside it.
 - Hooks on private `taskbar.dll` symbols and the byte-pattern scan for the
   `TaskbarHost::FrameHeight` offset can break on Windows updates. If bars stop showing, suspect
   `HookTaskbarDllSymbols` and `TryGetTaskbarElementAbi` first. Positions depend on taskbar element

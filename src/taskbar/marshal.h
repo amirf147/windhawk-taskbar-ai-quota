@@ -243,6 +243,12 @@ static QuotaUiInstance* FindUiState(HWND hWnd) {
     return nullptr;
 }
 
+// Whether a state's thread has ended, and with it everything that could still call into the state's
+// XAML. One that can't be told counts as running.
+static bool OwnerThreadEnded(const QuotaUiInstance& state) {
+    return WaitForSingleObject(state.ownerThread.get(), 0) == WAIT_OBJECT_0;
+}
+
 static void EraseUiState(HWND hWnd) {
     std::unique_ptr<QuotaUiInstance> removed;
     {
@@ -262,9 +268,9 @@ static void EraseUiState(HWND hWnd) {
                            std::memory_order_release);
     }
 
-    if (removed->windowSubclassed && removed->hWnd && IsWindow(removed->hWnd)) {
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(
-            removed->hWnd, TaskbarWindowSubclassProc);
+    // Unless its handle has gone to another thread's window since.
+    if (removed->windowSubclassed && GetWindowThreadProcessId(removed->hWnd, nullptr) == GetCurrentThreadId()) {
+        RemoveWindowSubclass(removed->hWnd, TaskbarWindowSubclassProc, 0);
         removed->windowSubclassed = false;
     }
     removed.reset();
