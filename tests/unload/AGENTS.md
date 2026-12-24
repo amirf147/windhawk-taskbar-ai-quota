@@ -32,9 +32,3 @@ reading.
 
 Limits: Windhawk's engine, its hooking and its wait for threads inside the mod are imitated by their
 order only. The real taskbar's tree, its several threads, other mods and real servers need Explorer.
-
-Open owner decision: whether an unload that logs `WinRT still holds ... callbacks or objects of the mod`
-keeps the code loaded, as one whose UI can't be removed does. Never logged here. To settle it, turn the
-mod off in Explorer with its Windhawk logging on: if the line doesn't appear, keeping the code loaded is
-safe to add; if it does, find out what is held first, or the mod can't be turned back on after a normal
-turn-off until Explorer restarts.
