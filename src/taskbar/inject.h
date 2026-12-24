@@ -6,6 +6,12 @@ static std::mutex g_retryThreadMutex;
 static std::atomic<bool> g_rebuildQuotaUiBeforeInject{false};  // Remove after the topology settles.
 static std::atomic<bool> g_removeQuotaUiBeforeInject{false};   // Remove before the next attempt.
 static std::atomic<ULONGLONG> g_nextInjectFailureLogMs{0};
+// Explorer creates taskbars one at a time. Allow the chosen one to appear before using the
+// primary, then check for it at this interval even without another display change.
+static constexpr DWORD kChosenTaskbarWaitMs = 5000;
+// The settings window's placement notes follow the worker's destinations, even while a
+// rebuild temporarily unregisters the bars. Plain handles under g_placementMutex.
+static std::vector<HWND> g_quotaDestinations;
 
 static UINT GetQuotaCleanupMessage() {
     static const UINT message = RegisterWindowMessageW(L"Windhawk_CleanupQuotaUi_" WH_MOD_ID);
@@ -575,6 +581,8 @@ static LRESULT CALLBACK TaskbarWindowSubclassProc(HWND hWnd, UINT message, WPARA
         RemoveWindowSubclass(hWnd, TaskbarWindowSubclassProc, 0);
         if (auto* state = FindUiState(hWnd)) state->windowSubclassed = false;
         ReleaseQuotaUiState(hWnd);
+        // Windows can turn off a secondary taskbar without changing the displays.
+        if (!g_unloading) StartRetryInject(true);
     } else if (message == GetQuotaCleanupMessage()) {
         // Fallback when installing a temporary marshal hook fails during unload.
         RemoveQuotaGrid(hWnd);
@@ -608,18 +616,10 @@ static LRESULT CALLBACK TaskbarWindowSubclassProc(HWND hWnd, UINT message, WPARA
 // only in what no built grid holds: the poll intervals and the work days, which each update
 // rereads for the stale mark, the pace and the projections, and what only polling, notifications
 // and history read. A difference in any other field, one added later included, rebuilds, and so
-// do bars on a taskbar the settings don't show them on (an injection under way as they changed)
-// and the setup tile, whose tooltip holds the stored settings' load state.
+// does the setup tile, whose tooltip holds the stored settings' load state. The worker checks
+// the destinations again even if a concurrent injection built with these same settings.
 static bool KeepQuotaGrids() {
-    std::vector<std::pair<HWND, DWORD>> windows;
-    {
-        std::lock_guard<std::mutex> lk(g_uiInstancesMutex);
-        if (!g_uiInstances) return false;
-        for (auto& state : *g_uiInstances) windows.push_back({state->hWnd, state->ownerThreadId});
-    }
-    std::vector<HWND> shown = FindCurrentProcessTaskbarWnds();
-    for (auto& window : windows) {
-        if (std::find(shown.begin(), shown.end(), window.first) == shown.end()) return false;
+    for (auto& window : QuotaTaskbars()) {
         bool kept = RunFromWindowThread(window.first, [](void* param) -> bool {
             auto [hWnd, ownerThreadId] = *static_cast<std::pair<HWND, DWORD>*>(param);
             // On another thread (the window was replaced), the state isn't this thread's to read.
@@ -663,19 +663,20 @@ static bool KeepQuotaGrids() {
     return true;
 }
 
-// Removes the UI from every taskbar. A state it can't remove stays registered, as does one whose
-// thread has ended.
-static void RemoveAllQuotaGrids(bool waitForCompletion = false) {
+// Remove all but an optional single destination. A state we can't remove (false) stays
+// registered, as does one whose thread has ended.
+static bool RemoveAllQuotaGrids(bool waitForCompletion = false, HWND keep = nullptr) {
     std::vector<std::pair<HWND, DWORD>> windows;
     {
         std::lock_guard<std::mutex> lk(g_uiInstancesMutex);
-        if (!g_uiInstances) return;
+        if (!g_uiInstances) return true;
         windows.reserve(g_uiInstances->size());
         for (auto& state : *g_uiInstances) {
-            if (!OwnerThreadEnded(*state)) windows.push_back({state->hWnd, state->ownerThreadId});
+            if (state->hWnd != keep && !OwnerThreadEnded(*state)) windows.push_back({state->hWnd, state->ownerThreadId});
         }
     }
 
+    bool allRemoved = true;
     for (auto [hWnd, ownerThreadId] : windows) {
         if (!hWnd) continue;
         if (ownerThreadId == GetCurrentThreadId()) {
@@ -719,8 +720,10 @@ static void RemoveAllQuotaGrids(bool waitForCompletion = false) {
         }
         if (!removed || FindUiState(hWnd)) {
             Wh_Log(L"RemoveQuotaGrid marshal failed");
+            allRemoved = false;
         }
     }
+    return allRemoved;
 }
 
 static LRESULT CALLBACK TopologyWindowProc(HWND hWnd, UINT message,
@@ -751,85 +754,127 @@ static DWORD WINAPI RetryInjectThreadProc(LPVOID) {
                         WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, instance, nullptr) : nullptr;
 
     HANDLE startHandles[2] = {g_stopEvent, g_injectEvent};
-    auto waitWithMessages = [&](DWORD timeout) {
-        DWORD result = MsgWaitForMultipleObjects(2, startHandles, FALSE, timeout, QS_ALLINPUT);
-        if (result == WAIT_OBJECT_0 + 2) {
-            MSG message;
+    QuotaDestinations last;
+    ULONGLONG settleUntil = 0, missingSince = 0;
+    constexpr int kFastAttempts = 600;
+    int attempts = 0;
+    bool placed = false, refreshDisplays = false;
+    DWORD delay = INFINITE;
+    while (!g_unloading) {
+        const ULONGLONG waitStart = GetTickCount64();
+        DWORD wake = MsgWaitForMultipleObjects(2, startHandles, FALSE, delay, QS_ALLINPUT);
+        if (wake == WAIT_OBJECT_0 || g_unloading) break;
+        MSG message;
+        if (wake == WAIT_OBJECT_0 + 2) {
             while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
                 TranslateMessage(&message);
                 DispatchMessageW(&message);
             }
+            // Unrelated broadcasts must not keep postponing the next check.
+            if (delay != INFINITE) delay -= DWORD(std::min<ULONGLONG>(delay, GetTickCount64() - waitStart));
+            continue;
         }
-        return result;
-    };
-    bool stopping = false;
-    while (!g_unloading) {
-        DWORD startWait = waitWithMessages(INFINITE);
-        if (startWait == WAIT_OBJECT_0 || g_unloading) break;
-        if (startWait == WAIT_OBJECT_0 + 2) continue;
-        if (startWait != WAIT_OBJECT_0 + 1) continue;
-
-        ULONGLONG settleUntil = 0;
-        for (int attempt = 0; attempt < 600 && !g_unloading; attempt++) {
-            if (g_removeQuotaUiBeforeInject.exchange(false)) RemoveAllQuotaGrids();
-            if (g_rebuildQuotaUiBeforeInject.exchange(false)) {
-                settleUntil = GetTickCount64() + 2000;
-            }
-            if (settleUntil) {
-                ULONGLONG now = GetTickCount64();
-                if (now < settleUntil) {
-                    DWORD settleWait = waitWithMessages(
-                        (DWORD)std::min<ULONGLONG>(100, settleUntil - now));
-                    if (settleWait == WAIT_OBJECT_0 || g_unloading) {
-                        stopping = true;
-                        break;
-                    }
-                    if (settleWait == WAIT_OBJECT_0 + 1) attempt = -1;
-                    else attempt--;  // The absolute settle deadline bounds these wakes.
-                    continue;
-                }
-                RemoveAllQuotaGrids();
-                settleUntil = 0;
-            }
-            auto hWnds = FindCurrentProcessTaskbarWnds();
-            TaskbarMonitorMode mode;
-            int targetMonitorNumber;
-            {
-                std::lock_guard<std::mutex> lk(g_settingsMutex);
-                mode = g_settings.taskbarMonitorMode;
-                targetMonitorNumber = g_settings.taskbarMonitorNumber;
-            }
-            if (hWnds.empty() || (mode == TaskbarMonitorMode::All && hWnds.size() < 2)) {
-                ULONGLONG now = NowUnixMs();
-                ULONGLONG nextLogMs = g_nextInjectFailureLogMs.load(std::memory_order_acquire);
-                if (now >= nextLogMs &&
-                    g_nextInjectFailureLogMs.compare_exchange_strong(nextLogMs, now + 5000,
-                                                                    std::memory_order_acq_rel)) {
-                    Wh_Log(L"Taskbar discovery: mode=%d target=%d eligible=%zu",
-                           (int)mode, targetMonitorNumber, hWnds.size());
-                }
-            }
-            bool allInjected = !hWnds.empty();
-            for (HWND hWnd : hWnds) {
-                bool injected = RunFromWindowThread(hWnd, [](void* param) -> bool {
-                    return !g_unloading && InjectQuotaGrid(static_cast<HWND>(param));
-                }, hWnd);
-                allInjected = allInjected && injected;
-            }
-
-            DWORD waitMs = allInjected ? 0 : 100;
-            DWORD retryWait = waitWithMessages(waitMs);
-            if (retryWait == WAIT_OBJECT_0 || g_unloading) {
-                stopping = true;
-                break;
-            }
-            if (retryWait == WAIT_OBJECT_0 + 1) {
-                attempt = -1;  // A newer rebuild request supersedes this attempt series.
+        if (wake == WAIT_OBJECT_0 + 1) {
+            attempts = 0;
+            placed = false;
+        } else if (wake != WAIT_TIMEOUT) {
+            continue;
+        }
+        if (g_removeQuotaUiBeforeInject.exchange(false)) {
+            RemoveAllQuotaGrids();
+            refreshDisplays = true;
+        }
+        if (g_rebuildQuotaUiBeforeInject.exchange(false)) settleUntil = GetTickCount64() + 2000;
+        if (settleUntil) {
+            ULONGLONG now = GetTickCount64();
+            if (now < settleUntil) {
+                delay = DWORD(std::min<ULONGLONG>(100, settleUntil - now));
                 continue;
             }
-            if (allInjected) break;
+            RemoveAllQuotaGrids();
+            settleUntil = 0;
+            refreshDisplays = true;
         }
-        if (stopping) break;
+
+        if (g_unloading) break;
+        auto next = FindQuotaTaskbars(last);
+        // The topology window is on this very thread. Pick up changes sent or posted during
+        // discovery before remembering even a background check as the last known taskbar.
+        if (topologyWindow && PeekMessageW(&message, topologyWindow, WM_DISPLAYCHANGE, WM_DISPLAYCHANGE, PM_REMOVE)) {
+            DispatchMessageW(&message);
+        }
+        if (g_unloading) break;
+        delay = 0;
+        {
+            std::lock_guard<std::mutex> lock(g_settingsMutex);
+            if (next.generation != g_settingsGeneration || g_removeQuotaUiBeforeInject || g_rebuildQuotaUiBeforeInject) {
+                continue;
+            }
+        }
+        const bool sameChoice = next.mode == last.mode && next.path == last.path && next.number == last.number;
+        refreshDisplays |= next.missing != last.missing || next.unsure != last.unsure;
+        if (next.windows.empty() || (next.mode == TaskbarMonitorMode::All && next.windows.size() < 2)) {
+            ULONGLONG now = NowUnixMs();
+            ULONGLONG nextLogMs = g_nextInjectFailureLogMs.load(std::memory_order_acquire);
+            if (now >= nextLogMs && g_nextInjectFailureLogMs.compare_exchange_strong(nextLogMs, now + 5000,
+                                                                                    std::memory_order_acq_rel)) {
+                Wh_Log(L"Taskbar discovery: mode=%d eligible=%zu", (int)next.mode, next.windows.size());
+            }
+        }
+        if (!next.missing || !sameChoice) missingSince = 0;
+        if (next.missing) {
+            const ULONGLONG now = GetTickCount64();
+            if (!missingSince) missingSince = now;
+            if (now - missingSince < kChosenTaskbarWaitMs) {
+                if (placed) RemoveAllQuotaGrids();
+                next.windows.clear();
+                delay = DWORD(std::min<ULONGLONG>(500, missingSince + kChosenTaskbarWaitMs - now));
+            }
+        }
+        const bool sameWindows = sameChoice && next.windows == last.windows;
+        last = std::move(next);
+        if (!sameWindows) {
+            std::lock_guard<std::mutex> lock(g_placementMutex);
+            g_quotaDestinations = last.windows;
+            refreshDisplays = true;
+        }
+
+        // A single destination must not get a second set of bars while the first is unreachable.
+        if (!placed || !sameWindows) {
+            placed = !last.windows.empty();
+            if (last.windows.size() == 1 && !RemoveAllQuotaGrids(false, last.windows.front())) {
+                placed = false;
+            } else {
+                for (HWND hWnd : last.windows) {
+                    if (g_unloading || g_removeQuotaUiBeforeInject || g_rebuildQuotaUiBeforeInject) break;
+                    std::pair<HWND, ULONGLONG> target{hWnd, last.generation};
+                    bool injected = RunFromWindowThread(hWnd, [](void* param) -> bool {
+                        auto [window, generation] = *static_cast<std::pair<HWND, ULONGLONG>*>(param);
+                        {
+                            std::lock_guard<std::mutex> lock(g_settingsMutex);
+                            if (g_settingsGeneration != generation) return false;
+                        }
+                        return !g_unloading && !g_removeQuotaUiBeforeInject && !g_rebuildQuotaUiBeforeInject &&
+                               InjectQuotaGrid(window);
+                    }, &target);
+                    placed &= injected;
+                }
+            }
+        }
+        if (std::exchange(refreshDisplays, false) && !g_unloading) {
+            if (HWND window = g_settingsWindow.load()) PostMessageW(window, kSettingsRefreshMessage, 0, 0);
+        }
+
+        if (delay) continue;  // Still in the grace period.
+        if (placed) {
+            delay = last.missing || last.unsure ? kChosenTaskbarWaitMs : INFINITE;
+        } else if (attempts < kFastAttempts) {
+            ++attempts;
+            delay = 100;
+        } else {
+            // No taskbar in a folder process. With a destination, retry even a prolonged failure.
+            delay = last.windows.empty() ? INFINITE : kChosenTaskbarWaitMs;
+        }
     }
     if (topologyWindow) DestroyWindow(topologyWindow);
     if (classRegistered) UnregisterClassW(kTopologyWindowClass, instance);

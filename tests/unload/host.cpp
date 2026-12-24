@@ -3,6 +3,7 @@
 // Usage: host.exe WORK-FOLDER DLL [NAME-PART...]
 #include <winsock2.h>
 #include <windows.h>
+#include <werapi.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -46,8 +47,8 @@ struct Mod {
         api = reinterpret_cast<TestApi* (*)()>(reinterpret_cast<void*>(GetProcAddress(module, "GetTestApi")))();
         api->engine(true);
     }
-    void Start(INTERNET_PORT port, bool plain, PCWSTR host = nullptr, PCWSTR only = nullptr) {
-        api->prepare((g_work / L"storage").c_str(), only);
+    void Start(INTERNET_PORT port, bool plain, PCWSTR host = nullptr, PCWSTR only = nullptr, const TestSettings* seed = nullptr) {
+        api->prepare((g_work / L"storage").c_str(), only, seed);
         api->serve(port, plain, host);
         CHECK(api->init());
         api->afterInit();
@@ -424,6 +425,8 @@ static void RestartsAtRandomMoments(int count) {
     printf("OBSERVE %d unloads during restarts: %.0f ms (longest)\n", count, longest);
 }
 
+#include "displays.hpp"
+
 struct Scenario {
     std::string name;
     std::function<void()> run;
@@ -452,6 +455,28 @@ static std::vector<Scenario> Scenarios() {
         {"restart: held just before it signals the fetch thread", [] { RestartHeld(true); }},
         {"restart: held just before that, past its first check", [] { RestartHeld(false); }},
         {"restart: 60 random moments", [] { RestartsAtRandomMoments(60); }},
+        {"displays: Primary and All", PrimaryAndAll},
+        {"displays: choice 3 with 2 unplugged", ThirdBecomesSecond},
+        {"displays: choice 2 with 2 unplugged", SecondGoes},
+        {"displays: changed primary", PrimaryChanges},
+        {"displays: disconnected and back", DisconnectAndReturn},
+        {"displays: identical models", IdenticalModels},
+        {"displays: mirrored", MirroredDisplays},
+        {"displays: assigned monitor despite overlap and another failed target", AssignedMonitor},
+        {"displays: side note survives a rebuild", RebuildingSideTaskbar},
+        {"displays: late taskbar without an event", LateTaskbar},
+        {"displays: failing query and recovery", FailingDiscovery},
+        {"displays: superseded discovery and recovery", SupersededDiscovery},
+        {"displays: settings change mid query", SettingsDuringDiscovery},
+        {"displays: unload mid query", UnloadDuringDiscovery},
+        {"displays: persistent placement retry", PersistentPlacementRetry},
+        {"displays: removal failure on switch", FailedRemovalOnSwitch},
+        {"displays: stored identity after a restart", StoredChoiceAfterRestart},
+        {"displays: carry-over after reordering and unrelated saves", NumberOnlyChoice},
+        {"displays: carry-over missing number and return", MissingNumber},
+        {"displays: carry-over in a non-shell process", NoShellTaskbar},
+        {"displays: carry-over and failed JSON save", FailedJsonSave},
+        {"displays: carry-over and failed length sentinel save", FailedLengthSave},
     };
 }
 
@@ -479,6 +504,8 @@ static int Child(const std::wstring& key, const std::string& name) {
             scenario.run();
             result = 0;
         }
+    } catch (const winrt::hresult_error& error) {
+        printf("    WinRT: 0x%08lX\n", LONG(error.code()));
     } catch (const std::exception& error) {
         printf("    %s\n", error.what());
     }
@@ -495,13 +522,24 @@ static int Child(const std::wstring& key, const std::string& name) {
 
 int wmain(int argc, wchar_t** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
+    // The hidden desktop doesn't contain crash/JIT dialogs. Fail this process with the original
+    // exception code so the runner reports the crash without prompting on the user's desktop.
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    const auto wer = reinterpret_cast<decltype(&WerSetFlags)>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "WerSetFlags"));
+    const auto onAbort = reinterpret_cast<decltype(&_set_abort_behavior)>(
+        GetProcAddress(GetModuleHandleW(L"ucrtbase.dll"), "_set_abort_behavior"));
+    if (wer) wer(WER_FAULT_REPORTING_NO_UI);
+    if (onAbort) onAbort(0, _CALL_REPORTFAULT);
+    SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* fault) WINAPI -> LONG {
+        TerminateProcess(GetCurrentProcess(), fault->ExceptionRecord->ExceptionCode);
+        return EXCEPTION_EXECUTE_HANDLER;
+    });
     if (argc == 6 && std::wstring_view(argv[1]) == L"--scenario") {
         g_work = argv[2];
         g_dll = argv[3];
         return Child(argv[4], winrt::to_string(argv[5]));
     }
     if (argc < 3) return 2;
-    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);  // Inherited: a crash shows no dialog
     const std::wstring id = L"ModUnloadTest-" + std::to_wstring(GetCurrentProcessId());
     HDESK desktop = CreateDesktopW(id.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     if (!desktop) return 2;
@@ -531,7 +569,7 @@ int wmain(int argc, wchar_t** argv) {
         startup.dwFlags = STARTF_USESTDHANDLES;
         startup.hStdOutput = startup.hStdError = write;
         PROCESS_INFORMATION process{};
-        if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &startup, &process)) return 2;
+        if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) return 2;
         CloseHandle(write);
         std::string output;
         std::thread reader([&] {
@@ -557,6 +595,7 @@ int wmain(int argc, wchar_t** argv) {
         else if (code >= 0xC0000000) printf("FAIL %s: crashed (0x%08lX)\n", scenario.name.c_str(), code);
         else printf("FAIL %s\n", scenario.name.c_str());
         printf("%s", output.c_str());
+        if (code >= 0xC0000000) break;
     }
     CloseDesktop(desktop);
     printf("RESULT %d passed, %d failed; %d assertions\n", passed, failed, checks);

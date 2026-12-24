@@ -68,6 +68,10 @@ The mod is injected into `explorer.exe`. Execution domains:
   notifications reload its baseline and never commit drafts. Account edits and actions run the
   UI-free account commands (`settings/account-commands.h`: the rename's sign-in move, removal,
   reorder, visibility).
+- **Injection worker** (`RetryInjectThreadProc`): finds taskbars by monitor device path (mirrors
+  share one), retries missing or unidentified destinations and places bars on owner threads.
+  Display discovery (`taskbar/marshal.h`) can block: only here or on the settings thread, outside
+  all locks. Repaint registered instances, including a temporary primary fallback.
 - **History thread** (`HistoryUiThreadProc`, one at a time; `OpenHistoryWindow` starts it, or
   hands the open window its request): runs the custom-drawn usage history window
   (`history/ui-window.h`, a `ui/` toolkit client), whose controller (`history/controller.h`) owns
@@ -106,9 +110,9 @@ first, then reads/updates XAML.
 - `g_providerStatusMutex` (`fetch/provider-status.h`) is a leaf guarding what each provider's
   status shows: copy in or out holding no other lock. Status reads take `g_settingsMutex` and
   `g_refreshMutex` only while holding nothing.
-- `g_placementMutex` (`taskbar/placement.h`) is a leaf guarding the placement records. Only a
-  record's owner taskbar thread changes it or uses its weak reference; the settings thread reads
-  plain fields only.
+- `g_placementMutex` (`taskbar/placement.h`) is a leaf guarding the placement records and the
+  injection worker's destination list. Only a record's owner taskbar thread changes it or uses
+  its weak reference; the settings thread reads plain fields only.
 - Hold `g_authEpochMutex` only for short local auth/settings transactions, never across network
   I/O, dialogs, notifications, UI marshaling or `FinishSettingsApply`.
 - `UserPreferencesLock` (`core/user-storage.h`, a named mutex per Windows user) is a leaf
@@ -184,8 +188,8 @@ first, then reads/updates XAML.
   timer or window procedure may log or call Windhawk, whose object is freed, or use what unload
   released, once it is set. Turning the mod on again loads the same file, which `Wh_ModInit`
   refuses; an updated or recompiled mod is another file and loads beside it.
-- Hooks on private `taskbar.dll` symbols and the byte-pattern scan for the
-  `TaskbarHost::FrameHeight` offset can break on Windows updates. If bars stop showing, suspect
+- The `TaskbarMonitor` window property, hooks on private `taskbar.dll` symbols and the byte-pattern
+  scan for the `TaskbarHost::FrameHeight` offset can break on Windows updates. If bars stop showing, suspect
   `HookTaskbarDllSymbols` and `TryGetTaskbarElementAbi` first. Positions depend on taskbar element
   names (tray anchors, `TaskbarFrame`/`RootGrid`/`TaskbarFrameRepeater`, Start's automation ID).
   Since 26300.10075 a taskbar layout rolls out (`Feature_SystemTrayComponent`, 58550794) whose
@@ -312,6 +316,10 @@ access token without refresh or expiry and sent only to its usage endpoint.
   writer of `settings_v1`: it never replaces settings a load couldn't read unless that was allowed
   or confirmed, and after a load that found none it looks again first. Startup saves only
   imported legacy settings, and publishes accounts only once they are saved.
+- `Show on`: only an explicit selection in the displayed frame binds a monitor; keep its path
+  and name with the draft and save them with its number in `settings_v1`. Never convert an old
+  number during discovery or an unrelated edit: its original monitor isn't known. Use the number
+  only without a path; keep writing it for downgrades.
 - Keep a new setting in sync across `Settings`, JSON serialization/deserialization,
   normalization, the settings window (its `SettingsField` value, assignment, range and page
   reset in `settings/edits.h`, its page builder) and the

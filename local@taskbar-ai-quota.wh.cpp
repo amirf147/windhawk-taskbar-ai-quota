@@ -9,7 +9,7 @@
 // @description:pt-BR Mostra barras configuráveis das cotas de assinaturas de agentes de IA e LLMs da Anthropic, OpenAI, Google Antigravity, GitHub Copilot e OpenCode Go na barra de tarefas do Windows 11
 // @description:ru-RU Показывает настраиваемые полосы квот подписок на ИИ-агентов и LLM от Anthropic, OpenAI, Google Antigravity, GitHub Copilot и OpenCode Go на панели задач Windows 11
 // @description:zh-CN 在 Windows 11 任务栏上以可配置的条形显示 Anthropic、OpenAI、Google Antigravity、GitHub Copilot 和 OpenCode Go 的 AI 智能体/LLM 订阅配额
-// @version         2.29.1
+// @version         2.30.0
 // @author          Cleroth
 // @github          https://github.com/Cleroth
 // @include         explorer.exe
@@ -1201,6 +1201,8 @@ static constexpr I18nEntry kI18nCatalogDe[] = {
     {L"", L"This account was removed. Its saved history stays until it expires or is deleted.",
      L"Dieses Konto wurde entfernt. Sein gespeicherter Verlauf bleibt erhalten, bis er abläuft oder gelöscht wird."},
     {L"", L"This change couldn't be saved.", L"Diese Änderung konnte nicht gespeichert werden."},
+    {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
+     L"Diese Auswahl richtet sich nach der Bildschirmnummer. Wählen Sie einen Bildschirm aus, um stattdessen diesen Monitor beizubehalten."},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",
@@ -2526,6 +2528,8 @@ static constexpr I18nEntry kI18nCatalogEs[] = {
     {L"", L"This account was removed. Its saved history stays until it expires or is deleted.",
      L"Esta cuenta se quitó. Su historial guardado se conserva hasta que caduque o se elimine."},
     {L"", L"This change couldn't be saved.", L"No se pudo guardar este cambio."},
+    {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
+     L"Esta opción se basa en el número de pantalla. Selecciona una pantalla para mantener las barras en ese monitor."},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",
@@ -3869,6 +3873,8 @@ static constexpr I18nEntry kI18nCatalogFr[] = {
     {L"", L"This account was removed. Its saved history stays until it expires or is deleted.",
      L"Ce compte a été retiré. Son historique enregistré est conservé jusqu’à son expiration ou sa suppression."},
     {L"", L"This change couldn't be saved.", L"Cette modification n’a pas pu être enregistrée."},
+    {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
+     L"Ce choix dépend du numéro d’écran. Sélectionnez un écran pour que les barres restent sur ce moniteur."},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",
@@ -5073,6 +5079,8 @@ static constexpr I18nEntry kI18nCatalogJa[] = {
     {L"", L"This account was removed. Its saved history stays until it expires or is deleted.",
      L"このアカウントは削除されました。保存済みの履歴は、期限切れになるか削除されるまで残ります。"},
     {L"", L"This change couldn't be saved.", L"この変更を保存できませんでした。"},
+    {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
+     L"現在はディスプレイ番号に従って表示されます。特定のモニターに固定するには、ディスプレイを選択してください。"},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",
@@ -6334,6 +6342,8 @@ static constexpr I18nEntry kI18nCatalogPtBr[] = {
     {L"", L"This account was removed. Its saved history stays until it expires or is deleted.",
      L"Esta conta foi removida. O histórico salvo dela permanece até expirar ou ser excluído."},
     {L"", L"This change couldn't be saved.", L"Não foi possível salvar esta alteração."},
+    {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
+     L"Esta escolha usa o número da tela. Selecione uma tela para manter as barras nesse monitor."},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",
@@ -7641,6 +7651,8 @@ static constexpr I18nEntry kI18nCatalogRu[] = {
     {L"", L"This account was removed. Its saved history stays until it expires or is deleted.",
      L"Этот аккаунт удалён. Его сохранённая история остаётся, пока не истечёт срок хранения или пока её не удалят."},
     {L"", L"This change couldn't be saved.", L"Не удалось сохранить это изменение."},
+    {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
+     L"Сейчас используется номер экрана. Выберите экран, чтобы закрепить полосы за конкретным монитором."},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",
@@ -8809,6 +8821,8 @@ static constexpr I18nEntry kI18nCatalogZhHans[] = {
     {L"", L"This account was removed. Its saved history stays until it expires or is deleted.",
      L"此账户已移除。其已保存的历史会保留，直到过期或被删除。"},
     {L"", L"This change couldn't be saved.", L"无法保存此更改。"},
+    {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
+     L"当前按显示器编号显示。选择一台显示器，即可将配额条固定在该显示器上。"},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",
@@ -9988,6 +10002,16 @@ enum class TaskbarMonitorMode {
     Specific,
 };
 
+// The device path distinguishes even identical models. The name is for the settings only.
+struct MonitorIdentity {
+    std::wstring path, name;
+    bool operator==(const MonitorIdentity&) const = default;
+};
+
+[[maybe_unused]] static bool HasMonitor(const std::vector<MonitorIdentity>& monitors, const std::wstring& path) {
+    return std::any_of(monitors.begin(), monitors.end(), [&](const auto& monitor) { return monitor.path == path; });
+}
+
 // Tile styles, in the gallery's order.
 enum class BarLayout {
     Sparkline,      // Each quota's burn-up over its window side by side, the identity beside.
@@ -10183,7 +10207,8 @@ struct Settings {
     // theirs.
     BarLayout barLayout = BarLayout::Sparkline;
     BarMode barMode = BarMode::Used;
-    int taskbarMonitorNumber = 1;
+    int taskbarMonitorNumber = 1;  // Primary-first taskbar order; also kept for downgrades
+    MonitorIdentity taskbarMonitor;  // Specific: empty for choices saved by number alone
     int pollMinutes = 10;
     // This Windows user's history recording consent and language preference (a language tag;
     // empty: Automatic), stored per user beside settings_v1, never in it.
@@ -11341,6 +11366,8 @@ struct TaskbarDisplayInfo {
     bool primary = false;
     int monitorNumber = 0;
     RECT rect{};
+    std::wstring device;  // GDI name, valid only for this display configuration
+    std::vector<MonitorIdentity> monitors;  // Several when mirrored, empty when unknown
 };
 
 // src/core/forward.h
@@ -19016,24 +19043,36 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
 // Taskbar window discovery, UI instance lookup, and marshaling onto taskbar UI threads.
 
 static bool RunFromWindowThread(HWND hWnd, WindowThreadProc proc, void* param, DWORD timeoutMs = 2000);
-static std::vector<HWND> FindCurrentProcessTaskbarWnds();
 static QuotaUiInstance* FindUiState(HWND hWnd);
+
+// The bars actually installed, including a temporary placement on the primary taskbar. Repaints
+// can start on a taskbar thread: never rediscover displays there.
+static std::vector<std::pair<HWND, DWORD>> QuotaTaskbars() {
+    std::vector<std::pair<HWND, DWORD>> windows;
+    std::lock_guard<std::mutex> lock(g_uiInstancesMutex);
+    if (g_uiInstances) {
+        for (const auto& state : *g_uiInstances) windows.emplace_back(state->hWnd, state->ownerThreadId);
+    }
+    return windows;
+}
 
 static void PostUiUpdate() {
     // Never resolve XAML refs on the fetch thread; marshal first.
     if (g_unloading || !g_uiInjected.load(std::memory_order_acquire)) return;
 
-    for (HWND hWnd : FindCurrentProcessTaskbarWnds()) {
-        RunFromWindowThread(hWnd, [](void* param) -> bool {
+    for (auto& window : QuotaTaskbars()) {
+        if (g_unloading) break;
+        RunFromWindowThread(window.first, [](void* param) -> bool {
             try {
-                HWND hWnd = static_cast<HWND>(param);
+                auto [hWnd, owner] = *static_cast<std::pair<HWND, DWORD>*>(param);
+                if (owner != GetCurrentThreadId()) return false;
                 auto* state = FindUiState(hWnd);
-                if (!g_unloading && state && state->quotaGrid) UpdateQuotaUi(*state);
+                if (!g_unloading && state && state->ownerThreadId == owner && state->quotaGrid) UpdateQuotaUi(*state);
             } catch (...) {
                 Wh_Log(L"Taskbar update: exception");
             }
             return true;
-        }, hWnd);
+        }, &window);
     }
 }
 
@@ -19188,8 +19227,19 @@ static std::vector<TaskbarDisplayInfo> FindCurrentProcessTaskbarDisplays() {
         bool secondary = _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0;
         if (!primary && !secondary) return TRUE;
 
+        // An auto-hidden taskbar can overlap the next screen. Prefer Explorer's assignment;
+        // if that handle went stale, don't guess its identity from a neighbouring display.
         int monitorNumber = 0;
-        HMONITOR hMonitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+        auto hMonitor = reinterpret_cast<HMONITOR>(GetPropW(hWnd, L"TaskbarMonitor"));
+        if (!hMonitor) hMonitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONULL);
+        MONITORINFOEXW monitorInfo{};
+        monitorInfo.cbSize = sizeof(monitorInfo);
+        if (!hMonitor || !GetMonitorInfoW(hMonitor, &monitorInfo)) {
+            // Preserve the number-only order and size, never a guessed device name.
+            hMonitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+            if (!hMonitor || !GetMonitorInfoW(hMonitor, &monitorInfo)) monitorInfo = {};
+            monitorInfo.szDevice[0] = L'\0';
+        }
         if (hMonitor) {
             for (size_t i = 0; i < ctx->monitors->size(); ++i) {
                 if ((*ctx->monitors)[i] == hMonitor) {
@@ -19198,13 +19248,7 @@ static std::vector<TaskbarDisplayInfo> FindCurrentProcessTaskbarDisplays() {
                 }
             }
         }
-        MONITORINFO monitorInfo{};
-        monitorInfo.cbSize = sizeof(monitorInfo);
-        RECT rect{};
-        if (hMonitor && GetMonitorInfoW(hMonitor, &monitorInfo)) {
-            rect = monitorInfo.rcMonitor;
-        }
-        ctx->windows->push_back({hWnd, primary, monitorNumber, rect});
+        ctx->windows->push_back({hWnd, primary, monitorNumber, monitorInfo.rcMonitor, monitorInfo.szDevice, {}});
         return TRUE;
     }, reinterpret_cast<LPARAM>(&ctx));
 
@@ -19220,31 +19264,121 @@ static std::vector<TaskbarDisplayInfo> FindCurrentProcessTaskbarDisplays() {
     return windows;
 }
 
-static std::vector<HWND> FindCurrentProcessTaskbarWnds() {
-    TaskbarMonitorMode mode;
-    int targetMonitorNumber;
+// Match each active target to its source's GDI display, including every target of a mirrored
+// source. These calls can block: injection worker or settings thread only, outside all locks.
+static void IdentifyMonitors(std::vector<TaskbarDisplayInfo>& displays) {
+    if (displays.empty() || g_unloading) return;
+    std::vector<DISPLAYCONFIG_PATH_INFO> paths;
+    std::vector<DISPLAYCONFIG_MODE_INFO> modes;
+    LONG result = ERROR_INSUFFICIENT_BUFFER;
+    for (int attempt = 0; result == ERROR_INSUFFICIENT_BUFFER && attempt < 3 && !g_unloading; ++attempt) {
+        UINT32 pathCount = 0, modeCount = 0;
+        result = GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount);
+        if (result != ERROR_SUCCESS) return;
+        paths.resize(pathCount);
+        modes.resize(modeCount);
+        result = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount, modes.data(), nullptr);
+        if (result == ERROR_SUCCESS) paths.resize(pathCount);
+    }
+    if (result != ERROR_SUCCESS) return;
+
+    std::vector<std::pair<std::wstring, MonitorIdentity>> monitors;
+    for (const auto& path : paths) {
+        if (g_unloading) return;
+        DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+        source.header = {DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, sizeof(source), path.sourceInfo.adapterId, path.sourceInfo.id};
+        DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
+        target.header = {DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, sizeof(target), path.targetInfo.adapterId, path.targetInfo.id};
+        if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS || !source.viewGdiDeviceName[0]) continue;
+        if (DisplayConfigGetDeviceInfo(&target.header) != ERROR_SUCCESS || !target.monitorDevicePath[0]) {
+            // Don't offer part of a mirrored group, or discard other displays' valid identities.
+            monitors.push_back({source.viewGdiDeviceName, {}});
+            continue;
+        }
+        const std::wstring_view id = target.monitorDevicePath;
+        std::wstring name = target.monitorFriendlyDeviceName;
+        if (name.empty()) {
+            // A built-in panel may have only its model ID, as in \\?\DISPLAY#BOE0A1B#...
+            const size_t begin = id.find(L'#') + 1;
+            name = id.substr(begin, id.find(L'#', begin) - begin);
+        }
+        monitors.push_back({source.viewGdiDeviceName, {std::wstring(id), std::move(name)}});
+    }
+
+    // Windows can reassign GDI names during the query. Don't join different configurations,
+    // even if the display-change message is still waiting on this thread.
+    if (g_unloading) return;
+    const auto now = FindCurrentProcessTaskbarDisplays();
+    if (!std::equal(displays.begin(), displays.end(), now.begin(), now.end(), [](const auto& a, const auto& b) {
+            return a.hWnd == b.hWnd && a.device == b.device && a.primary == b.primary;
+        })) return;
+    for (auto& display : displays) {
+        for (const auto& [device, monitor] : monitors) {
+            if (device != display.device) continue;
+            if (monitor.path.empty()) {
+                display.monitors.clear();
+                break;
+            }
+            display.monitors.push_back(monitor);
+        }
+    }
+}
+
+// Only the injection worker remembers a discovery. While Windows can't identify a monitor,
+// keep its last known taskbar if still present. Never substitute the old number for a path.
+struct QuotaDestinations {
+    ULONGLONG generation = 0;
+    TaskbarMonitorMode mode = TaskbarMonitorMode::Primary;
+    int number = 1;
+    std::wstring path;
+    std::vector<HWND> windows;
+    bool missing = false;  // The primary taskbar stands in after the grace period
+    bool unsure = false;   // Retry even if placement succeeded
+};
+
+static QuotaDestinations FindQuotaTaskbars(const QuotaDestinations& last) {
+    QuotaDestinations next;
     {
         std::lock_guard<std::mutex> lk(g_settingsMutex);
-        mode = g_settings.taskbarMonitorMode;
-        targetMonitorNumber = g_settings.taskbarMonitorNumber;
+        next.generation = g_settingsGeneration;
+        next.mode = g_settings.taskbarMonitorMode;
+        next.number = g_settings.taskbarMonitorNumber;
+        next.path = g_settings.taskbarMonitor.path;
     }
-    std::vector<TaskbarDisplayInfo> windows = FindCurrentProcessTaskbarDisplays();
-
-    std::vector<HWND> result;
-    result.reserve(windows.size());
-    if (mode == TaskbarMonitorMode::Specific) {
-        if (targetMonitorNumber >= 1 && targetMonitorNumber <= (int)windows.size()) {
-            result.push_back(windows[targetMonitorNumber - 1].hWnd);
+    auto displays = FindCurrentProcessTaskbarDisplays();
+    if (displays.empty()) return next;
+    if (next.mode != TaskbarMonitorMode::Specific) {
+        for (const auto& display : displays) {
+            if (next.mode == TaskbarMonitorMode::All || display.primary) next.windows.push_back(display.hWnd);
         }
-        return result;
+        return next;
     }
 
-    for (const auto& window : windows) {
-        if (mode != TaskbarMonitorMode::Primary || window.primary) {
-            result.push_back(window.hWnd);
+    if (next.path.empty()) {
+        if (next.number > 0 && size_t(next.number) <= displays.size()) {
+            next.windows.push_back(displays[next.number - 1].hWnd);
+        }
+    } else {
+        IdentifyMonitors(displays);
+        for (const auto& display : displays) {
+            if (HasMonitor(display.monitors, next.path)) {
+                next.windows = {display.hWnd};
+                next.unsure = false;
+                break;
+            }
+            if (display.monitors.empty()) {
+                next.unsure = true;
+                if (last.path == next.path && !last.missing && !last.windows.empty() && last.windows[0] == display.hWnd) {
+                    next.windows = {display.hWnd};
+                }
+            }
         }
     }
-    return result;
+    if (next.windows.empty() && displays.front().primary) {
+        next.missing = true;
+        next.windows.push_back(displays.front().hWnd);
+    }
+    return next;
 }
 
 // Registry access is locked, while state contents remain owner-UI-thread-only. Raw pointers stay
@@ -26889,6 +27023,12 @@ static std::mutex g_retryThreadMutex;
 static std::atomic<bool> g_rebuildQuotaUiBeforeInject{false};  // Remove after the topology settles.
 static std::atomic<bool> g_removeQuotaUiBeforeInject{false};   // Remove before the next attempt.
 static std::atomic<ULONGLONG> g_nextInjectFailureLogMs{0};
+// Explorer creates taskbars one at a time. Allow the chosen one to appear before using the
+// primary, then check for it at this interval even without another display change.
+static constexpr DWORD kChosenTaskbarWaitMs = 5000;
+// The settings window's placement notes follow the worker's destinations, even while a
+// rebuild temporarily unregisters the bars. Plain handles under g_placementMutex.
+static std::vector<HWND> g_quotaDestinations;
 
 static UINT GetQuotaCleanupMessage() {
     static const UINT message = RegisterWindowMessageW(L"Windhawk_CleanupQuotaUi_" WH_MOD_ID);
@@ -27458,6 +27598,8 @@ static LRESULT CALLBACK TaskbarWindowSubclassProc(HWND hWnd, UINT message, WPARA
         RemoveWindowSubclass(hWnd, TaskbarWindowSubclassProc, 0);
         if (auto* state = FindUiState(hWnd)) state->windowSubclassed = false;
         ReleaseQuotaUiState(hWnd);
+        // Windows can turn off a secondary taskbar without changing the displays.
+        if (!g_unloading) StartRetryInject(true);
     } else if (message == GetQuotaCleanupMessage()) {
         // Fallback when installing a temporary marshal hook fails during unload.
         RemoveQuotaGrid(hWnd);
@@ -27491,18 +27633,10 @@ static LRESULT CALLBACK TaskbarWindowSubclassProc(HWND hWnd, UINT message, WPARA
 // only in what no built grid holds: the poll intervals and the work days, which each update
 // rereads for the stale mark, the pace and the projections, and what only polling, notifications
 // and history read. A difference in any other field, one added later included, rebuilds, and so
-// do bars on a taskbar the settings don't show them on (an injection under way as they changed)
-// and the setup tile, whose tooltip holds the stored settings' load state.
+// does the setup tile, whose tooltip holds the stored settings' load state. The worker checks
+// the destinations again even if a concurrent injection built with these same settings.
 static bool KeepQuotaGrids() {
-    std::vector<std::pair<HWND, DWORD>> windows;
-    {
-        std::lock_guard<std::mutex> lk(g_uiInstancesMutex);
-        if (!g_uiInstances) return false;
-        for (auto& state : *g_uiInstances) windows.push_back({state->hWnd, state->ownerThreadId});
-    }
-    std::vector<HWND> shown = FindCurrentProcessTaskbarWnds();
-    for (auto& window : windows) {
-        if (std::find(shown.begin(), shown.end(), window.first) == shown.end()) return false;
+    for (auto& window : QuotaTaskbars()) {
         bool kept = RunFromWindowThread(window.first, [](void* param) -> bool {
             auto [hWnd, ownerThreadId] = *static_cast<std::pair<HWND, DWORD>*>(param);
             // On another thread (the window was replaced), the state isn't this thread's to read.
@@ -27546,19 +27680,20 @@ static bool KeepQuotaGrids() {
     return true;
 }
 
-// Removes the UI from every taskbar. A state it can't remove stays registered, as does one whose
-// thread has ended.
-static void RemoveAllQuotaGrids(bool waitForCompletion = false) {
+// Remove all but an optional single destination. A state we can't remove (false) stays
+// registered, as does one whose thread has ended.
+static bool RemoveAllQuotaGrids(bool waitForCompletion = false, HWND keep = nullptr) {
     std::vector<std::pair<HWND, DWORD>> windows;
     {
         std::lock_guard<std::mutex> lk(g_uiInstancesMutex);
-        if (!g_uiInstances) return;
+        if (!g_uiInstances) return true;
         windows.reserve(g_uiInstances->size());
         for (auto& state : *g_uiInstances) {
-            if (!OwnerThreadEnded(*state)) windows.push_back({state->hWnd, state->ownerThreadId});
+            if (state->hWnd != keep && !OwnerThreadEnded(*state)) windows.push_back({state->hWnd, state->ownerThreadId});
         }
     }
 
+    bool allRemoved = true;
     for (auto [hWnd, ownerThreadId] : windows) {
         if (!hWnd) continue;
         if (ownerThreadId == GetCurrentThreadId()) {
@@ -27602,8 +27737,10 @@ static void RemoveAllQuotaGrids(bool waitForCompletion = false) {
         }
         if (!removed || FindUiState(hWnd)) {
             Wh_Log(L"RemoveQuotaGrid marshal failed");
+            allRemoved = false;
         }
     }
+    return allRemoved;
 }
 
 static LRESULT CALLBACK TopologyWindowProc(HWND hWnd, UINT message,
@@ -27634,85 +27771,127 @@ static DWORD WINAPI RetryInjectThreadProc(LPVOID) {
                         WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, instance, nullptr) : nullptr;
 
     HANDLE startHandles[2] = {g_stopEvent, g_injectEvent};
-    auto waitWithMessages = [&](DWORD timeout) {
-        DWORD result = MsgWaitForMultipleObjects(2, startHandles, FALSE, timeout, QS_ALLINPUT);
-        if (result == WAIT_OBJECT_0 + 2) {
-            MSG message;
+    QuotaDestinations last;
+    ULONGLONG settleUntil = 0, missingSince = 0;
+    constexpr int kFastAttempts = 600;
+    int attempts = 0;
+    bool placed = false, refreshDisplays = false;
+    DWORD delay = INFINITE;
+    while (!g_unloading) {
+        const ULONGLONG waitStart = GetTickCount64();
+        DWORD wake = MsgWaitForMultipleObjects(2, startHandles, FALSE, delay, QS_ALLINPUT);
+        if (wake == WAIT_OBJECT_0 || g_unloading) break;
+        MSG message;
+        if (wake == WAIT_OBJECT_0 + 2) {
             while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
                 TranslateMessage(&message);
                 DispatchMessageW(&message);
             }
+            // Unrelated broadcasts must not keep postponing the next check.
+            if (delay != INFINITE) delay -= DWORD(std::min<ULONGLONG>(delay, GetTickCount64() - waitStart));
+            continue;
         }
-        return result;
-    };
-    bool stopping = false;
-    while (!g_unloading) {
-        DWORD startWait = waitWithMessages(INFINITE);
-        if (startWait == WAIT_OBJECT_0 || g_unloading) break;
-        if (startWait == WAIT_OBJECT_0 + 2) continue;
-        if (startWait != WAIT_OBJECT_0 + 1) continue;
-
-        ULONGLONG settleUntil = 0;
-        for (int attempt = 0; attempt < 600 && !g_unloading; attempt++) {
-            if (g_removeQuotaUiBeforeInject.exchange(false)) RemoveAllQuotaGrids();
-            if (g_rebuildQuotaUiBeforeInject.exchange(false)) {
-                settleUntil = GetTickCount64() + 2000;
-            }
-            if (settleUntil) {
-                ULONGLONG now = GetTickCount64();
-                if (now < settleUntil) {
-                    DWORD settleWait = waitWithMessages(
-                        (DWORD)std::min<ULONGLONG>(100, settleUntil - now));
-                    if (settleWait == WAIT_OBJECT_0 || g_unloading) {
-                        stopping = true;
-                        break;
-                    }
-                    if (settleWait == WAIT_OBJECT_0 + 1) attempt = -1;
-                    else attempt--;  // The absolute settle deadline bounds these wakes.
-                    continue;
-                }
-                RemoveAllQuotaGrids();
-                settleUntil = 0;
-            }
-            auto hWnds = FindCurrentProcessTaskbarWnds();
-            TaskbarMonitorMode mode;
-            int targetMonitorNumber;
-            {
-                std::lock_guard<std::mutex> lk(g_settingsMutex);
-                mode = g_settings.taskbarMonitorMode;
-                targetMonitorNumber = g_settings.taskbarMonitorNumber;
-            }
-            if (hWnds.empty() || (mode == TaskbarMonitorMode::All && hWnds.size() < 2)) {
-                ULONGLONG now = NowUnixMs();
-                ULONGLONG nextLogMs = g_nextInjectFailureLogMs.load(std::memory_order_acquire);
-                if (now >= nextLogMs &&
-                    g_nextInjectFailureLogMs.compare_exchange_strong(nextLogMs, now + 5000,
-                                                                    std::memory_order_acq_rel)) {
-                    Wh_Log(L"Taskbar discovery: mode=%d target=%d eligible=%zu",
-                           (int)mode, targetMonitorNumber, hWnds.size());
-                }
-            }
-            bool allInjected = !hWnds.empty();
-            for (HWND hWnd : hWnds) {
-                bool injected = RunFromWindowThread(hWnd, [](void* param) -> bool {
-                    return !g_unloading && InjectQuotaGrid(static_cast<HWND>(param));
-                }, hWnd);
-                allInjected = allInjected && injected;
-            }
-
-            DWORD waitMs = allInjected ? 0 : 100;
-            DWORD retryWait = waitWithMessages(waitMs);
-            if (retryWait == WAIT_OBJECT_0 || g_unloading) {
-                stopping = true;
-                break;
-            }
-            if (retryWait == WAIT_OBJECT_0 + 1) {
-                attempt = -1;  // A newer rebuild request supersedes this attempt series.
+        if (wake == WAIT_OBJECT_0 + 1) {
+            attempts = 0;
+            placed = false;
+        } else if (wake != WAIT_TIMEOUT) {
+            continue;
+        }
+        if (g_removeQuotaUiBeforeInject.exchange(false)) {
+            RemoveAllQuotaGrids();
+            refreshDisplays = true;
+        }
+        if (g_rebuildQuotaUiBeforeInject.exchange(false)) settleUntil = GetTickCount64() + 2000;
+        if (settleUntil) {
+            ULONGLONG now = GetTickCount64();
+            if (now < settleUntil) {
+                delay = DWORD(std::min<ULONGLONG>(100, settleUntil - now));
                 continue;
             }
-            if (allInjected) break;
+            RemoveAllQuotaGrids();
+            settleUntil = 0;
+            refreshDisplays = true;
         }
-        if (stopping) break;
+
+        if (g_unloading) break;
+        auto next = FindQuotaTaskbars(last);
+        // The topology window is on this very thread. Pick up changes sent or posted during
+        // discovery before remembering even a background check as the last known taskbar.
+        if (topologyWindow && PeekMessageW(&message, topologyWindow, WM_DISPLAYCHANGE, WM_DISPLAYCHANGE, PM_REMOVE)) {
+            DispatchMessageW(&message);
+        }
+        if (g_unloading) break;
+        delay = 0;
+        {
+            std::lock_guard<std::mutex> lock(g_settingsMutex);
+            if (next.generation != g_settingsGeneration || g_removeQuotaUiBeforeInject || g_rebuildQuotaUiBeforeInject) {
+                continue;
+            }
+        }
+        const bool sameChoice = next.mode == last.mode && next.path == last.path && next.number == last.number;
+        refreshDisplays |= next.missing != last.missing || next.unsure != last.unsure;
+        if (next.windows.empty() || (next.mode == TaskbarMonitorMode::All && next.windows.size() < 2)) {
+            ULONGLONG now = NowUnixMs();
+            ULONGLONG nextLogMs = g_nextInjectFailureLogMs.load(std::memory_order_acquire);
+            if (now >= nextLogMs && g_nextInjectFailureLogMs.compare_exchange_strong(nextLogMs, now + 5000,
+                                                                                    std::memory_order_acq_rel)) {
+                Wh_Log(L"Taskbar discovery: mode=%d eligible=%zu", (int)next.mode, next.windows.size());
+            }
+        }
+        if (!next.missing || !sameChoice) missingSince = 0;
+        if (next.missing) {
+            const ULONGLONG now = GetTickCount64();
+            if (!missingSince) missingSince = now;
+            if (now - missingSince < kChosenTaskbarWaitMs) {
+                if (placed) RemoveAllQuotaGrids();
+                next.windows.clear();
+                delay = DWORD(std::min<ULONGLONG>(500, missingSince + kChosenTaskbarWaitMs - now));
+            }
+        }
+        const bool sameWindows = sameChoice && next.windows == last.windows;
+        last = std::move(next);
+        if (!sameWindows) {
+            std::lock_guard<std::mutex> lock(g_placementMutex);
+            g_quotaDestinations = last.windows;
+            refreshDisplays = true;
+        }
+
+        // A single destination must not get a second set of bars while the first is unreachable.
+        if (!placed || !sameWindows) {
+            placed = !last.windows.empty();
+            if (last.windows.size() == 1 && !RemoveAllQuotaGrids(false, last.windows.front())) {
+                placed = false;
+            } else {
+                for (HWND hWnd : last.windows) {
+                    if (g_unloading || g_removeQuotaUiBeforeInject || g_rebuildQuotaUiBeforeInject) break;
+                    std::pair<HWND, ULONGLONG> target{hWnd, last.generation};
+                    bool injected = RunFromWindowThread(hWnd, [](void* param) -> bool {
+                        auto [window, generation] = *static_cast<std::pair<HWND, ULONGLONG>*>(param);
+                        {
+                            std::lock_guard<std::mutex> lock(g_settingsMutex);
+                            if (g_settingsGeneration != generation) return false;
+                        }
+                        return !g_unloading && !g_removeQuotaUiBeforeInject && !g_rebuildQuotaUiBeforeInject &&
+                               InjectQuotaGrid(window);
+                    }, &target);
+                    placed &= injected;
+                }
+            }
+        }
+        if (std::exchange(refreshDisplays, false) && !g_unloading) {
+            if (HWND window = g_settingsWindow.load()) PostMessageW(window, kSettingsRefreshMessage, 0, 0);
+        }
+
+        if (delay) continue;  // Still in the grace period.
+        if (placed) {
+            delay = last.missing || last.unsure ? kChosenTaskbarWaitMs : INFINITE;
+        } else if (attempts < kFastAttempts) {
+            ++attempts;
+            delay = 100;
+        } else {
+            // No taskbar in a folder process. With a destination, retry even a prolonged failure.
+            delay = last.windows.empty() ? INFINITE : kChosenTaskbarWaitMs;
+        }
     }
     if (topologyWindow) DestroyWindow(topologyWindow);
     if (classRegistered) UnregisterClassW(kTopologyWindowClass, instance);
@@ -33310,6 +33489,7 @@ static bool NormalizeSettings(Settings* s) {
     }
     s->taskbarMonitorNumber = std::clamp(s->taskbarMonitorNumber > 0 ?
                                              s->taskbarMonitorNumber : 1, 1, 64);
+    if (s->taskbarMonitorMode != TaskbarMonitorMode::Specific) s->taskbarMonitor = {};
     s->barLength = std::clamp(s->barLength > 0 ? s->barLength : 100, 10, 500);
     s->verticalBarLength = std::clamp(s->verticalBarLength > 0 ? s->verticalBarLength : 32, kVerticalBarLengthMin,
                                       kVerticalBarLengthMax);
@@ -33451,6 +33631,10 @@ static std::wstring SerializeSettings(const Settings& s) {
         setString(L"monitorMode", s.taskbarMonitorMode == TaskbarMonitorMode::All ? L"all" :
                                    s.taskbarMonitorMode == TaskbarMonitorMode::Specific ? L"specific" : L"primary");
         setNumber(L"monitorNumber", s.taskbarMonitorNumber);
+        if (s.taskbarMonitorMode == TaskbarMonitorMode::Specific && !s.taskbarMonitor.path.empty()) {
+            setString(L"monitorPath", s.taskbarMonitor.path.c_str());
+            setString(L"monitorName", s.taskbarMonitor.name.c_str());
+        }
         setBool(L"showDetailsOnHover", s.showDetailsOnHover);
         setNumber(L"pollMinutes", s.pollMinutes);
         // Forever is its own key: builds without it read the longest day count instead.
@@ -33633,6 +33817,11 @@ static bool DeserializeSettings(const std::wstring& json, Settings* out,
                                monitorMode == L"specific" ? TaskbarMonitorMode::Specific :
                                                             TaskbarMonitorMode::Primary;
         s.taskbarMonitorNumber = (int)GetNum(root, L"monitorNumber", 1);
+        // A number alone can already belong to another monitor. Only an explicit choice in the
+        // settings identifies one; discovery and unrelated saves must never pin the current occupant.
+        if (s.taskbarMonitorMode == TaskbarMonitorMode::Specific) {
+            s.taskbarMonitor = {GetStr(root, L"monitorPath"), GetStr(root, L"monitorName")};
+        }
         s.showDetailsOnHover = getBoolDefault(L"showDetailsOnHover", true);
         s.pollMinutes = (int)GetNum(root, L"pollMinutes", 10);
         // Settings saved before forever retention keep their day count.
@@ -34519,7 +34708,7 @@ static UINT WindowDpi(HWND hWnd) {
 enum class SettingsField : uint8_t {
     None,
     // Behavior
-    ShowOn,  // Monitor mode and number: 0 primary, -1 all, N display N
+    ShowOn,  // 0 primary, -1 all, N the display at that position in the list, with its identity
     ShowDetailsOnHover,
     WorkDays,       // Pace and projections over work days only
     FirstWorkDay,   // A weekday: 0 Sunday to 6 Saturday
@@ -34828,7 +35017,7 @@ static int SettingsFieldValue(const Settings& s, SettingsField field) {
 // Sets one field, or a group's fields to their defaults, to the desired value (never toggles).
 // Numbers clamp to their range and choices to their values, so every assigned value is one the
 // preview can draw; normalization follows when the settings are applied.
-static void SettingsAssign(Settings& s, SettingsField field, int value) {
+static void SettingsAssign(Settings& s, SettingsField field, int value, const MonitorIdentity& monitor = {}) {
     const Settings defaults;
     if (std::optional<SettingsNumberRange> range = SettingsFieldRange(field)) {
         value = std::clamp(value, range->minimum, range->maximum);
@@ -34838,6 +35027,7 @@ static void SettingsAssign(Settings& s, SettingsField field, int value) {
             s.taskbarMonitorMode = value == 0 ? TaskbarMonitorMode::Primary :
                                    value < 0  ? TaskbarMonitorMode::All : TaskbarMonitorMode::Specific;
             if (value > 0) s.taskbarMonitorNumber = value;
+            s.taskbarMonitor = value > 0 ? monitor : MonitorIdentity{};
             break;
         case SettingsField::ShowDetailsOnHover: s.showDetailsOnHover = value != 0; break;
         case SettingsField::WorkDays: s.workDays = value != 0; break;
@@ -35034,6 +35224,7 @@ static void SettingsAssign(Settings& s, SettingsField field, int value) {
         case SettingsField::ResetBehavior:
             s.taskbarMonitorMode = defaults.taskbarMonitorMode;
             s.taskbarMonitorNumber = defaults.taskbarMonitorNumber;
+            s.taskbarMonitor = {};
             s.showDetailsOnHover = defaults.showDetailsOnHover;
             s.workDays = defaults.workDays;
             s.firstWorkDay = defaults.firstWorkDay;
@@ -35154,7 +35345,9 @@ struct SettingsDisplay {
     int number = 0;  // 1-based, the taskbars' order (primary first)
     int width = 0, height = 0;
     bool primary = false;
+    std::vector<MonitorIdentity> monitors;
 };
+static constexpr int kShowOnAbsent = -2;  // The selected monitor has no entry in this list
 
 // A taskbar that shows the bars in the tray instead of at a position beside Start.
 struct SettingsPlacementFallback {
@@ -35262,7 +35455,8 @@ struct SettingsStore {
     // A field (or a group's fields) set to `value`, saved and published. `replaceBlocked`: it failed
     // because its save would replace stored settings the last load couldn't read, which waits for
     // the user's confirmation (ConfirmReplace).
-    virtual SettingsSaveResult Apply(SettingsField field, int value, bool& replaceBlocked) = 0;
+    virtual SettingsSaveResult Apply(SettingsField field, int value, const MonitorIdentity& monitor,
+                                     bool& replaceBlocked) = 0;
     // An account field set to its desired value (`text` for the label and short text), or an
     // account action, on the account freshly resolved from `account`.
     virtual SettingsAccountResult Account(SettingsAccountRef account, SettingsField field, int value,
@@ -35305,6 +35499,7 @@ struct SettingsDraft {
     bool failed = false; // Its last save failed; not retried until the user acts on the field
     SettingsDraftError error = SettingsDraftError::None;  // Shown with the control
     I18nNumberFormat numbers;  // The regional number format a number box's `raw` is in
+    MonitorIdentity monitor{}; // Show on: the monitor in the frame the user chose from
 };
 
 static std::wstring SettingsDraftErrorText(const I18nLocale& locale, const SettingsDraft& draft) {
@@ -35334,6 +35529,7 @@ struct SettingsRequest {
     uint64_t revision = 0;  // 0: a group or an account action, which have no draft
     int value = 0;
     std::wstring text;      // The label or short text to save
+    MonitorIdentity monitor{};
 };
 
 enum class SettingsCloseResult : uint8_t { Saved, Unloading, Blocked };
@@ -35476,7 +35672,7 @@ struct SettingsEdits {
         Settings s = baseline.settings;
         for (const SettingsDraft& draft : drafts) {
             if (!draft.key) {
-                SettingsAssign(s, draft.field, draft.value);
+                SettingsAssign(s, draft.field, draft.value, draft.monitor);
                 continue;
             }
             std::optional<size_t> index = IndexOf(draft.key);
@@ -35617,10 +35813,27 @@ struct SettingsEdits {
 
     // Discrete controls: the desired value, committed at once with whatever is queued. Returns
     // the number of failed saves.
-    int Commit(uint64_t key, SettingsField field, int value) {
-        uint64_t revision = SetValue(key, field, value);
-        queue.push_back({key, field, revision, Find(key, field)->value});
+    int Commit(uint64_t key, SettingsField field, int value, MonitorIdentity monitor = {}) {
+        SetValue(key, field, value);
+        SettingsDraft& draft = *Find(key, field);
+        draft.monitor = std::move(monitor);
+        queue.push_back(RequestFor(draft));
         return Process();
+    }
+
+    // A notification may already have reloaded the baseline behind an open popup. Freeze the
+    // displayed row before processing any queued edits, also for a failed save's later retry.
+    int ChooseDisplay(int value, const std::vector<SettingsDisplay>& displays) {
+        if (value == kShowOnAbsent) return 0;
+        MonitorIdentity monitor;
+        if (value > 0) {
+            auto row = std::find_if(displays.begin(), displays.end(), [value](const auto& d) { return d.number == value; });
+            if (row == displays.end() || row->monitors.empty()) return 0;
+            // Mirrored: keep the chosen monitor if among them, otherwise the first one listed.
+            const auto current = Projection().taskbarMonitor;
+            monitor = HasMonitor(row->monitors, current.path) ? current : row->monitors.front();
+        }
+        return Commit(0, SettingsField::ShowOn, value, std::move(monitor));
     }
 
     // A page reset: its fields' drafts and requests are dropped, then the group commits.
@@ -35876,7 +36089,7 @@ private:
     SettingsRequest RequestFor(const SettingsDraft& draft) const {
         std::wstring text = draft.field == SettingsField::AccountLabel    ? SettingsTrimLabel(draft.raw) :
                             draft.field == SettingsField::AccountTileText ? draft.raw : std::wstring();
-        return {draft.key, draft.field, draft.revision, draft.value, std::move(text)};
+        return {draft.key, draft.field, draft.revision, draft.value, std::move(text), draft.monitor};
     }
 
     SettingsAccountRef AccountRef(size_t index) const {
@@ -35904,7 +36117,7 @@ private:
             return Settle(request, result);
         }
         bool blocked = false;
-        SettingsSaveResult result = store->Apply(request.field, request.value, blocked);
+        SettingsSaveResult result = store->Apply(request.field, request.value, request.monitor, blocked);
         auto same = [&](const SettingsDraft& d) {
             return d.key == request.key && d.field == request.field && d.revision == request.revision;
         };
@@ -36341,10 +36554,12 @@ struct SettingsProductionStore final : SettingsStore {
         // Display N is the Nth taskbar in the order the taskbar code targets (primary first).
         // The preview takes the primary taskbar's thickness, converted with that taskbar's DPI.
         std::vector<TaskbarDisplayInfo> taskbars = FindCurrentProcessTaskbarDisplays();
+        IdentifyMonitors(taskbars);
         for (size_t i = 0; i < taskbars.size(); i++) {
             const RECT& rect = taskbars[i].rect;
             status.displays.push_back({int(i) + 1, int(std::abs(rect.right - rect.left)),
-                                       int(std::abs(rect.bottom - rect.top)), taskbars[i].primary});
+                                       int(std::abs(rect.bottom - rect.top)), taskbars[i].primary,
+                                       std::move(taskbars[i].monitors)});
             RECT window{};
             if (taskbars[i].primary && !status.taskbarHeight && GetWindowRect(taskbars[i].hWnd, &window)) {
                 status.taskbarHeight = double(std::min(window.bottom - window.top, window.right - window.left)) *
@@ -36355,8 +36570,8 @@ struct SettingsProductionStore final : SettingsStore {
         {
             const bool startArea = IsStartAreaPlacement(baseline.settings.placement);
             const bool start = baseline.settings.placement == TaskbarPlacement::RightOfStart;
-            std::vector<HWND> shown = FindCurrentProcessTaskbarWnds();
             std::lock_guard<std::mutex> lock(g_placementMutex);
+            const auto& shown = g_quotaDestinations;
             for (size_t i = 0; i < taskbars.size(); i++) {
                 if (std::find(shown.begin(), shown.end(), taskbars[i].hWnd) == shown.end()) continue;
                 for (const SideTaskbarRecord& record : g_sideTaskbars) {
@@ -36383,7 +36598,8 @@ struct SettingsProductionStore final : SettingsStore {
     // taskbar update runs after the lock is released. A language change also rebuilds the usage
     // history window; one alone doesn't wake polling, and one that keeps the shown language
     // (Automatic resolving to the explicit choice) rebuilds no taskbar.
-    SettingsSaveResult Apply(SettingsField field, int value, bool& replaceBlocked) override {
+    SettingsSaveResult Apply(SettingsField field, int value, const MonitorIdentity& monitor,
+                             bool& replaceBlocked) override {
         std::unique_lock<std::mutex> configLock(g_configEditMutex);
         Settings settings;
         {
@@ -36391,7 +36607,7 @@ struct SettingsProductionStore final : SettingsStore {
             settings = g_settings;
         }
         Settings before = settings;
-        SettingsAssign(settings, field, value);
+        SettingsAssign(settings, field, value, monitor);
         bool language = settings.language != before.language;
         before.language = settings.language;
         bool poll = settings != before;
@@ -38162,23 +38378,40 @@ static float SettingsUiBuildBehavior(UiGraphics& g, const SettingsView& view,
     {
         std::vector<UiOption> options{{I18nText(locale, Tr(L"Primary display only")), 0},
                                       {I18nText(locale, Tr(L"All displays")), -1}};
+        const bool specific = s.taskbarMonitorMode == TaskbarMonitorMode::Specific;
+        const bool byNumber = specific && s.taskbarMonitor.path.empty();
+        int showOn = specific ? kShowOnAbsent : SettingsFieldValue(s, SettingsField::ShowOn);
         for (const SettingsDisplay& display : view.status.displays) {
+            if (specific && (byNumber ? display.number == s.taskbarMonitorNumber :
+                                        HasMonitor(display.monitors, s.taskbarMonitor.path))) {
+                showOn = display.number;
+            }
+            if (display.monitors.empty()) {
+                options.push_back({I18nText(locale, Tr(L"Display {number} - unavailable"), {{L"number", display.number}}),
+                                   display.number});
+                continue;
+            }
+            std::wstring number = std::to_wstring(display.number);
+            for (size_t i = 0; i < display.monitors.size(); ++i) {
+                number += (i ? L", " : L" (") + display.monitors[i].name;
+            }
+            number += L')';
             options.push_back(
-                {display.primary ?
-                     I18nText(locale, Tr(L"Display {number} - {width}x{height} (primary)"),
-                              {{L"number", display.number}, {L"width", display.width}, {L"height", display.height}}) :
-                     I18nText(locale, Tr(L"Display {number} - {width}x{height}"),
-                              {{L"number", display.number}, {L"width", display.width}, {L"height", display.height}}),
+                {I18nText(locale, display.primary ? Tr(L"Display {number} - {width}x{height} (primary)") :
+                                                    Tr(L"Display {number} - {width}x{height}"),
+                          {{L"number", number}, {L"width", display.width}, {L"height", display.height}}),
                  display.number});
         }
-        int showOn = SettingsFieldValue(s, SettingsField::ShowOn);
-        if (std::none_of(options.begin(), options.end(),
-                         [&](const UiOption& option) { return option.value == showOn; })) {
-            options.push_back({I18nText(locale, Tr(L"Display {number} - unavailable"), {{L"number", showOn}}), showOn});
+        if (showOn == kShowOnAbsent) {
+            // The old number may already label a different monitor.
+            const auto label = byNumber ? std::to_wstring(s.taskbarMonitorNumber) : s.taskbarMonitor.name;
+            options.push_back({I18nText(locale, Tr(L"Display {number} - unavailable"), {{L"number", label}}), showOn});
         }
         UiCardSpec spec;
         spec.title = I18nText(locale, Tr(L"Show on"));
-        spec.description = {{I18nText(locale, Tr(L"Primary display, all displays, or one display."))}};
+        spec.description = {{I18nText(locale, byNumber ?
+            Tr(L"This choice follows the display number. Select a display to follow that monitor instead.") :
+            Tr(L"Primary display, all displays, or one display."))}};
         y = SettingsAddDropdownCard(g, view, items, id, x, y, width, spec, SettingsField::ShowOn, 260,
                                     std::move(options), showOn);
     }
@@ -40223,6 +40456,13 @@ struct SettingsUiClient final : UiHostClient {
         view.theme = host.theme.kind;
         view.transparencyEffects = host.theme.transparency;
         view.status = edits.baseline.status;
+        // This window's query can fail independently of the worker's. Retry without interrupting
+        // an open list or committing any drafts.
+        if (page == SettingsUiPage::Behavior &&
+            (view.status.displays.empty() || std::any_of(view.status.displays.begin(), view.status.displays.end(),
+                                                         [](const auto& display) { return display.monitors.empty(); }))) {
+            SetTimer(host.main, kSettingsRefreshTimer, kChosenTaskbarWaitMs, nullptr);
+        }
         view.drafts = edits.drafts;
         view.pollCustom = pollCustom;
         view.hiddenPollCustom = hiddenPollCustom;
@@ -40313,6 +40553,9 @@ struct SettingsUiClient final : UiHostClient {
                 break;
             case UiActionKind::Command:
                 switch (field) {
+                    case SettingsField::ShowOn:
+                        Report(host, edits.ChooseDisplay(action.value, view.status.displays));
+                        break;
                     case SettingsField::PollMinutes:
                         // The interval dropdown: a preset, or 0 for Custom, which only shows the
                         // custom box and moves focus there.
@@ -40800,7 +41043,7 @@ struct SettingsUiClient final : UiHostClient {
                 if (wParam == kSettingsRefreshTimer) {
                     if (!host.popup.open) {
                         KillTimer(host.main, kSettingsRefreshTimer);
-                        UiHostRequestRebuild(host, false);
+                        PostMessageW(host.main, kSettingsRefreshMessage, 0, 0);
                     }
                     return true;
                 }

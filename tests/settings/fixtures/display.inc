@@ -158,12 +158,13 @@ static void RunDisplayPageTests() {
         }
 
         // Every scalar setting changed: the four page resets' 76 fields restore every one, and no
-        // field belongs to two groups (Show on holds the monitor mode and number; Keep history and
+        // field belongs to two groups (Show on holds mode, number and monitor; Keep history and
         // its custom days both set the retention, Hidden accounts and its custom minutes the hidden
         // accounts' interval).
         Settings every = changed;
         every.taskbarMonitorMode = TaskbarMonitorMode::Specific;
         every.taskbarMonitorNumber = 2;
+        every.taskbarMonitor = {L"B", L"DELL U2422H"};
         every.showDetailsOnHover = false;
         every.hiddenPollMinutes = 240;
         every.notificationLevel = NotificationLevel::Off;

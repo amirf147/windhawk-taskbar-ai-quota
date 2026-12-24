@@ -464,4 +464,6 @@ struct TaskbarDisplayInfo {
     bool primary = false;
     int monitorNumber = 0;
     RECT rect{};
+    std::wstring device;  // GDI name, valid only for this display configuration
+    std::vector<MonitorIdentity> monitors;  // Several when mirrored, empty when unknown
 };

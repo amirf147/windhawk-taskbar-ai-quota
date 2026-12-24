@@ -1167,6 +1167,38 @@ static void RunRenders(const std::wstring& directory) {
                 CHECK(rows.size() == 4 && rows[0].selected);
             });
 
+            // Identical models: the selected one is on the second taskbar, then the third
+            // taskbar takes its number. Paint the list open over the Behavior page.
+            for (bool connected : {true, false}) {
+                std::string name = std::string("render-display-") + (connected ? "connected-" : "disconnected-") +
+                                   theme.name + "-144.png";
+                Run(name, [&] {
+                    SettingsView view = TestView(SettingsUiPage::Behavior);
+                    view.scale = 1.5f;
+                    SettingsAssign(view.settings, SettingsField::ShowOn, 2, view.status.displays[1].monitors.front());
+                    if (connected) view.status.displays.push_back(view.status.displays[1]);
+                    auto& other = view.status.displays.back();
+                    other.number = connected ? 3 : 2;
+                    other.monitors.front().path = L"C";
+                    UiFrame frame;
+                    SettingsUiBuildFrame(g, view, client, frame);
+                    const auto& field = Control(frame, SettingsField::ShowOn);
+                    std::vector<UiItem> rows;
+                    auto size = UiLayoutOptions(g, field.options, field.action, field.rect.right - field.rect.left, rows);
+                    CHECK(rows.size() == 5 && rows[connected ? 3 : 4].selected);
+                    float left = frame.viewport.left + field.rect.left, top = frame.viewport.top + field.rect.bottom + 4;
+                    RenderOverlay list = [&](ID2D1RenderTarget* target, UiTargetCache& cache, const UiPalette& palette) {
+                        D2D1_RECT_F box{left, top, left + size.width, top + size.height};
+                        UiFillRect(target, cache, box, 8, palette.popup, view.scale);
+                        UiStrokeRect(target, cache, box, 8, palette.controlBorder, 1, view.scale);
+                        UiPaintItems(target, g, cache, palette, rows, {}, {left, top}, view.scale, -1e9f, 1e9f);
+                    };
+                    UiPaintState state;
+                    state.open = field.id;
+                    RenderFrame(g, wic.get(), path(name), frame, view, client, 144, theme.input, state, 0, false, true, list);
+                });
+            }
+
             // Interaction states at 144 DPI on a short window, scrolled: a hovered link card, the
             // keyboard focus ring on an inline link, a button row and the expanded scrollbar;
             // then a hovered license link.

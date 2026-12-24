@@ -1,5 +1,5 @@
-// A stand-in for Explorer's taskbar: a Shell_TrayWnd window on a thread of its own, with a XAML tree that has the
-// parts the mod looks for, reached through the fake taskbar.dll symbols of mod.cpp.
+// A stand-in for Explorer's primary or secondary taskbar: a window on a thread of its own, with a XAML tree
+// that has the parts the mod looks for, reached through the fake taskbar.dll symbols of mod.cpp.
 #pragma once
 
 #include <windows.h>
@@ -31,7 +31,7 @@ __CRT_UUID_DECL(IXamlSourceNative, 0x3cbcf1bf, 0x2f76, 0x4e9c, 0x96, 0xab, 0xe8,
 
 class Taskbar {
 public:
-    Taskbar() {
+    explicit Taskbar(PCWSTR windowClass = L"Shell_TrayWnd") : windowClass_(windowClass) {
         HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         ready_ = ready;
         thread_ = CreateThread(nullptr, 0, [](LPVOID self) WINAPI -> DWORD { return static_cast<Taskbar*>(self)->Main(); }, this, 0, nullptr);
@@ -41,6 +41,16 @@ public:
     }
 
     HWND Window() const { return window_; }
+
+    // Don't let the first real XAML layout look like a taskbar resize in a display-change scenario.
+    bool LaidOut() const {
+        bool ready = false;
+        Do([&] {
+            root_.UpdateLayout();
+            ready = frame_.ActualWidth() > 0 && frame_.ActualHeight() > 0;
+        });
+        return ready;
+    }
 
     // Runs `work` on the taskbar's thread, once that is done with what it is doing.
     void Do(const std::function<void()>& work) const { SendMessageW(window_, kDo, 0, reinterpret_cast<LPARAM>(&work)); }
@@ -116,12 +126,12 @@ private:
             WNDCLASSW taskbar{};
             taskbar.lpfnWndProc = Proc;
             taskbar.hInstance = GetModuleHandleW(nullptr);
-            taskbar.lpszClassName = L"Shell_TrayWnd";
+            taskbar.lpszClassName = windowClass_.c_str();
             RegisterClassW(&taskbar);
             WNDCLASSW band{};
             band.lpfnWndProc = DefWindowProcW;
             band.hInstance = taskbar.hInstance;
-            band.lpszClassName = L"TestTaskBand";
+            band.lpszClassName = windowClass_ == L"Shell_SecondaryTrayWnd" ? L"WorkerW" : L"TestTaskBand";
             band.cbWndExtra = sizeof(void*);
             RegisterClassW(&band);
             HWND window = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, taskbar.lpszClassName, L"", WS_POPUP, 0, 0, 1200, 48,
@@ -183,6 +193,7 @@ private:
         return 0;
     }
 
+    const std::wstring windowClass_;
     HANDLE thread_ = nullptr, ready_ = nullptr;
     std::atomic<HWND> window_{nullptr};
     std::string error_;

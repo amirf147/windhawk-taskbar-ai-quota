@@ -1,4 +1,4 @@
-"""Turn the mod off at bad moments, as Windhawk does, in a stand-in for Explorer: requests under way, cleanup that fails, a taskbar restart."""
+"""Check unload, requests, taskbar restarts and display changes in a stand-in for Explorer."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone

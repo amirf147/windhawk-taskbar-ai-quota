@@ -138,6 +138,11 @@ static std::vector<I18nLayoutCase> I18nLayoutCases() {
         // their errors; then its two choices that aren't an interval.
         SettingsView view = TestView(SettingsUiPage::Behavior);
         cases.push_back({"behavior", view});
+        view.settings.taskbarMonitorMode = TaskbarMonitorMode::Specific;
+        view.settings.taskbarMonitorNumber = 2;
+        view.settings.taskbarMonitor = {L"C", L"DELL U2422H"};
+        cases.push_back({"behavior-missing-display", view});
+        view.settings.taskbarMonitor = {};
         view.settings.workDays = true;
         view.pollCustom = true;
         view.settings.taskbarMonitorNumber = 3;

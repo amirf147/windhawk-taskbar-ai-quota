@@ -88,6 +88,7 @@ static bool NormalizeSettings(Settings* s) {
     }
     s->taskbarMonitorNumber = std::clamp(s->taskbarMonitorNumber > 0 ?
                                              s->taskbarMonitorNumber : 1, 1, 64);
+    if (s->taskbarMonitorMode != TaskbarMonitorMode::Specific) s->taskbarMonitor = {};
     s->barLength = std::clamp(s->barLength > 0 ? s->barLength : 100, 10, 500);
     s->verticalBarLength = std::clamp(s->verticalBarLength > 0 ? s->verticalBarLength : 32, kVerticalBarLengthMin,
                                       kVerticalBarLengthMax);
@@ -229,6 +230,10 @@ static std::wstring SerializeSettings(const Settings& s) {
         setString(L"monitorMode", s.taskbarMonitorMode == TaskbarMonitorMode::All ? L"all" :
                                    s.taskbarMonitorMode == TaskbarMonitorMode::Specific ? L"specific" : L"primary");
         setNumber(L"monitorNumber", s.taskbarMonitorNumber);
+        if (s.taskbarMonitorMode == TaskbarMonitorMode::Specific && !s.taskbarMonitor.path.empty()) {
+            setString(L"monitorPath", s.taskbarMonitor.path.c_str());
+            setString(L"monitorName", s.taskbarMonitor.name.c_str());
+        }
         setBool(L"showDetailsOnHover", s.showDetailsOnHover);
         setNumber(L"pollMinutes", s.pollMinutes);
         // Forever is its own key: builds without it read the longest day count instead.
@@ -411,6 +416,11 @@ static bool DeserializeSettings(const std::wstring& json, Settings* out,
                                monitorMode == L"specific" ? TaskbarMonitorMode::Specific :
                                                             TaskbarMonitorMode::Primary;
         s.taskbarMonitorNumber = (int)GetNum(root, L"monitorNumber", 1);
+        // A number alone can already belong to another monitor. Only an explicit choice in the
+        // settings identifies one; discovery and unrelated saves must never pin the current occupant.
+        if (s.taskbarMonitorMode == TaskbarMonitorMode::Specific) {
+            s.taskbarMonitor = {GetStr(root, L"monitorPath"), GetStr(root, L"monitorName")};
+        }
         s.showDetailsOnHover = getBoolDefault(L"showDetailsOnHover", true);
         s.pollMinutes = (int)GetNum(root, L"pollMinutes", 10);
         // Settings saved before forever retention keep their day count.

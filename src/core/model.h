@@ -38,6 +38,16 @@ enum class TaskbarMonitorMode {
     Specific,
 };
 
+// The device path distinguishes even identical models. The name is for the settings only.
+struct MonitorIdentity {
+    std::wstring path, name;
+    bool operator==(const MonitorIdentity&) const = default;
+};
+
+[[maybe_unused]] static bool HasMonitor(const std::vector<MonitorIdentity>& monitors, const std::wstring& path) {
+    return std::any_of(monitors.begin(), monitors.end(), [&](const auto& monitor) { return monitor.path == path; });
+}
+
 // Tile styles, in the gallery's order.
 enum class BarLayout {
     Sparkline,      // Each quota's burn-up over its window side by side, the identity beside.
@@ -233,7 +243,8 @@ struct Settings {
     // theirs.
     BarLayout barLayout = BarLayout::Sparkline;
     BarMode barMode = BarMode::Used;
-    int taskbarMonitorNumber = 1;
+    int taskbarMonitorNumber = 1;  // Primary-first taskbar order; also kept for downgrades
+    MonitorIdentity taskbarMonitor;  // Specific: empty for choices saved by number alone
     int pollMinutes = 10;
     // This Windows user's history recording consent and language preference (a language tag;
     // empty: Automatic), stored per user beside settings_v1, never in it.

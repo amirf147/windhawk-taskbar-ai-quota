@@ -15,7 +15,7 @@
 enum class SettingsField : uint8_t {
     None,
     // Behavior
-    ShowOn,  // Monitor mode and number: 0 primary, -1 all, N display N
+    ShowOn,  // 0 primary, -1 all, N the display at that position in the list, with its identity
     ShowDetailsOnHover,
     WorkDays,       // Pace and projections over work days only
     FirstWorkDay,   // A weekday: 0 Sunday to 6 Saturday
@@ -324,7 +324,7 @@ static int SettingsFieldValue(const Settings& s, SettingsField field) {
 // Sets one field, or a group's fields to their defaults, to the desired value (never toggles).
 // Numbers clamp to their range and choices to their values, so every assigned value is one the
 // preview can draw; normalization follows when the settings are applied.
-static void SettingsAssign(Settings& s, SettingsField field, int value) {
+static void SettingsAssign(Settings& s, SettingsField field, int value, const MonitorIdentity& monitor = {}) {
     const Settings defaults;
     if (std::optional<SettingsNumberRange> range = SettingsFieldRange(field)) {
         value = std::clamp(value, range->minimum, range->maximum);
@@ -334,6 +334,7 @@ static void SettingsAssign(Settings& s, SettingsField field, int value) {
             s.taskbarMonitorMode = value == 0 ? TaskbarMonitorMode::Primary :
                                    value < 0  ? TaskbarMonitorMode::All : TaskbarMonitorMode::Specific;
             if (value > 0) s.taskbarMonitorNumber = value;
+            s.taskbarMonitor = value > 0 ? monitor : MonitorIdentity{};
             break;
         case SettingsField::ShowDetailsOnHover: s.showDetailsOnHover = value != 0; break;
         case SettingsField::WorkDays: s.workDays = value != 0; break;
@@ -530,6 +531,7 @@ static void SettingsAssign(Settings& s, SettingsField field, int value) {
         case SettingsField::ResetBehavior:
             s.taskbarMonitorMode = defaults.taskbarMonitorMode;
             s.taskbarMonitorNumber = defaults.taskbarMonitorNumber;
+            s.taskbarMonitor = {};
             s.showDetailsOnHover = defaults.showDetailsOnHover;
             s.workDays = defaults.workDays;
             s.firstWorkDay = defaults.firstWorkDay;
@@ -650,7 +652,9 @@ struct SettingsDisplay {
     int number = 0;  // 1-based, the taskbars' order (primary first)
     int width = 0, height = 0;
     bool primary = false;
+    std::vector<MonitorIdentity> monitors;
 };
+static constexpr int kShowOnAbsent = -2;  // The selected monitor has no entry in this list
 
 // A taskbar that shows the bars in the tray instead of at a position beside Start.
 struct SettingsPlacementFallback {
@@ -758,7 +762,8 @@ struct SettingsStore {
     // A field (or a group's fields) set to `value`, saved and published. `replaceBlocked`: it failed
     // because its save would replace stored settings the last load couldn't read, which waits for
     // the user's confirmation (ConfirmReplace).
-    virtual SettingsSaveResult Apply(SettingsField field, int value, bool& replaceBlocked) = 0;
+    virtual SettingsSaveResult Apply(SettingsField field, int value, const MonitorIdentity& monitor,
+                                     bool& replaceBlocked) = 0;
     // An account field set to its desired value (`text` for the label and short text), or an
     // account action, on the account freshly resolved from `account`.
     virtual SettingsAccountResult Account(SettingsAccountRef account, SettingsField field, int value,
@@ -801,6 +806,7 @@ struct SettingsDraft {
     bool failed = false; // Its last save failed; not retried until the user acts on the field
     SettingsDraftError error = SettingsDraftError::None;  // Shown with the control
     I18nNumberFormat numbers;  // The regional number format a number box's `raw` is in
+    MonitorIdentity monitor{}; // Show on: the monitor in the frame the user chose from
 };
 
 static std::wstring SettingsDraftErrorText(const I18nLocale& locale, const SettingsDraft& draft) {
@@ -830,6 +836,7 @@ struct SettingsRequest {
     uint64_t revision = 0;  // 0: a group or an account action, which have no draft
     int value = 0;
     std::wstring text;      // The label or short text to save
+    MonitorIdentity monitor{};
 };
 
 enum class SettingsCloseResult : uint8_t { Saved, Unloading, Blocked };
@@ -972,7 +979,7 @@ struct SettingsEdits {
         Settings s = baseline.settings;
         for (const SettingsDraft& draft : drafts) {
             if (!draft.key) {
-                SettingsAssign(s, draft.field, draft.value);
+                SettingsAssign(s, draft.field, draft.value, draft.monitor);
                 continue;
             }
             std::optional<size_t> index = IndexOf(draft.key);
@@ -1113,10 +1120,27 @@ struct SettingsEdits {
 
     // Discrete controls: the desired value, committed at once with whatever is queued. Returns
     // the number of failed saves.
-    int Commit(uint64_t key, SettingsField field, int value) {
-        uint64_t revision = SetValue(key, field, value);
-        queue.push_back({key, field, revision, Find(key, field)->value});
+    int Commit(uint64_t key, SettingsField field, int value, MonitorIdentity monitor = {}) {
+        SetValue(key, field, value);
+        SettingsDraft& draft = *Find(key, field);
+        draft.monitor = std::move(monitor);
+        queue.push_back(RequestFor(draft));
         return Process();
+    }
+
+    // A notification may already have reloaded the baseline behind an open popup. Freeze the
+    // displayed row before processing any queued edits, also for a failed save's later retry.
+    int ChooseDisplay(int value, const std::vector<SettingsDisplay>& displays) {
+        if (value == kShowOnAbsent) return 0;
+        MonitorIdentity monitor;
+        if (value > 0) {
+            auto row = std::find_if(displays.begin(), displays.end(), [value](const auto& d) { return d.number == value; });
+            if (row == displays.end() || row->monitors.empty()) return 0;
+            // Mirrored: keep the chosen monitor if among them, otherwise the first one listed.
+            const auto current = Projection().taskbarMonitor;
+            monitor = HasMonitor(row->monitors, current.path) ? current : row->monitors.front();
+        }
+        return Commit(0, SettingsField::ShowOn, value, std::move(monitor));
     }
 
     // A page reset: its fields' drafts and requests are dropped, then the group commits.
@@ -1372,7 +1396,7 @@ private:
     SettingsRequest RequestFor(const SettingsDraft& draft) const {
         std::wstring text = draft.field == SettingsField::AccountLabel    ? SettingsTrimLabel(draft.raw) :
                             draft.field == SettingsField::AccountTileText ? draft.raw : std::wstring();
-        return {draft.key, draft.field, draft.revision, draft.value, std::move(text)};
+        return {draft.key, draft.field, draft.revision, draft.value, std::move(text), draft.monitor};
     }
 
     SettingsAccountRef AccountRef(size_t index) const {
@@ -1400,7 +1424,7 @@ private:
             return Settle(request, result);
         }
         bool blocked = false;
-        SettingsSaveResult result = store->Apply(request.field, request.value, blocked);
+        SettingsSaveResult result = store->Apply(request.field, request.value, request.monitor, blocked);
         auto same = [&](const SettingsDraft& d) {
             return d.key == request.key && d.field == request.field && d.revision == request.revision;
         };

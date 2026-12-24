@@ -464,6 +464,8 @@ static constexpr I18nEntry kI18nCatalogZhHans[] = {
     {L"", L"This account was removed. Its saved history stays until it expires or is deleted.",
      L"此账户已移除。其已保存的历史会保留，直到过期或被删除。"},
     {L"", L"This change couldn't be saved.", L"无法保存此更改。"},
+    {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
+     L"当前按显示器编号显示。选择一台显示器，即可将配额条固定在该显示器上。"},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",

@@ -22,8 +22,14 @@ lines are measurements, never checked. `UNLOAD_TEST_LOG=1` prints the mod's log 
   taskbar.dll symbols. Cleanup fails for a while or for good, or the taskbar's thread is gone.
 - **restart**: the `TrayUI::StartTaskbar` hook during unload, held right before its signal, and at
   random.
+- **displays**: `displays.hpp` checks the actual XAML trays after display changes, blocked discovery,
+  placement failures, settings saves and fresh DLL loads. `carry-over` selects the number-only cases.
+  The settings are account-free, in memory. `display-windows.hpp` simulates monitor identities and
+  advances only the injection worker's waits and tick clock on demand. No real monitors change;
+  testing Windows' device paths and Explorer's behavior on unplug still needs hardware. Keep the
+  first XAML thread alive until process exit: ending it before other islands close can crash XAML.
 
-Side effects: none on the user's desktop, sign-ins or storage. It runs on a hidden desktop, with
+The host requests no crash dialogs and stops the suite on a crash. It runs on a hidden desktop, with
 HKCU redirected to `HKCU\Software\ModUnloadTest-<pid>` (deleted after each scenario; an aborted run
 leaves it), made-up sign-ins in memory, and browser launches, tray notifications and process searches
 cut off in `mod.cpp`. Cut off there whatever new call could reach the user or a real server. Requests

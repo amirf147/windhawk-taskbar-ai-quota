@@ -43,23 +43,40 @@ static float SettingsUiBuildBehavior(UiGraphics& g, const SettingsView& view,
     {
         std::vector<UiOption> options{{I18nText(locale, Tr(L"Primary display only")), 0},
                                       {I18nText(locale, Tr(L"All displays")), -1}};
+        const bool specific = s.taskbarMonitorMode == TaskbarMonitorMode::Specific;
+        const bool byNumber = specific && s.taskbarMonitor.path.empty();
+        int showOn = specific ? kShowOnAbsent : SettingsFieldValue(s, SettingsField::ShowOn);
         for (const SettingsDisplay& display : view.status.displays) {
+            if (specific && (byNumber ? display.number == s.taskbarMonitorNumber :
+                                        HasMonitor(display.monitors, s.taskbarMonitor.path))) {
+                showOn = display.number;
+            }
+            if (display.monitors.empty()) {
+                options.push_back({I18nText(locale, Tr(L"Display {number} - unavailable"), {{L"number", display.number}}),
+                                   display.number});
+                continue;
+            }
+            std::wstring number = std::to_wstring(display.number);
+            for (size_t i = 0; i < display.monitors.size(); ++i) {
+                number += (i ? L", " : L" (") + display.monitors[i].name;
+            }
+            number += L')';
             options.push_back(
-                {display.primary ?
-                     I18nText(locale, Tr(L"Display {number} - {width}x{height} (primary)"),
-                              {{L"number", display.number}, {L"width", display.width}, {L"height", display.height}}) :
-                     I18nText(locale, Tr(L"Display {number} - {width}x{height}"),
-                              {{L"number", display.number}, {L"width", display.width}, {L"height", display.height}}),
+                {I18nText(locale, display.primary ? Tr(L"Display {number} - {width}x{height} (primary)") :
+                                                    Tr(L"Display {number} - {width}x{height}"),
+                          {{L"number", number}, {L"width", display.width}, {L"height", display.height}}),
                  display.number});
         }
-        int showOn = SettingsFieldValue(s, SettingsField::ShowOn);
-        if (std::none_of(options.begin(), options.end(),
-                         [&](const UiOption& option) { return option.value == showOn; })) {
-            options.push_back({I18nText(locale, Tr(L"Display {number} - unavailable"), {{L"number", showOn}}), showOn});
+        if (showOn == kShowOnAbsent) {
+            // The old number may already label a different monitor.
+            const auto label = byNumber ? std::to_wstring(s.taskbarMonitorNumber) : s.taskbarMonitor.name;
+            options.push_back({I18nText(locale, Tr(L"Display {number} - unavailable"), {{L"number", label}}), showOn});
         }
         UiCardSpec spec;
         spec.title = I18nText(locale, Tr(L"Show on"));
-        spec.description = {{I18nText(locale, Tr(L"Primary display, all displays, or one display."))}};
+        spec.description = {{I18nText(locale, byNumber ?
+            Tr(L"This choice follows the display number. Select a display to follow that monitor instead.") :
+            Tr(L"Primary display, all displays, or one display."))}};
         y = SettingsAddDropdownCard(g, view, items, id, x, y, width, spec, SettingsField::ShowOn, 260,
                                     std::move(options), showOn);
     }

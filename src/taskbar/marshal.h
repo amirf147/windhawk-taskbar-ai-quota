@@ -1,24 +1,36 @@
 // Taskbar window discovery, UI instance lookup, and marshaling onto taskbar UI threads.
 
 static bool RunFromWindowThread(HWND hWnd, WindowThreadProc proc, void* param, DWORD timeoutMs = 2000);
-static std::vector<HWND> FindCurrentProcessTaskbarWnds();
 static QuotaUiInstance* FindUiState(HWND hWnd);
+
+// The bars actually installed, including a temporary placement on the primary taskbar. Repaints
+// can start on a taskbar thread: never rediscover displays there.
+static std::vector<std::pair<HWND, DWORD>> QuotaTaskbars() {
+    std::vector<std::pair<HWND, DWORD>> windows;
+    std::lock_guard<std::mutex> lock(g_uiInstancesMutex);
+    if (g_uiInstances) {
+        for (const auto& state : *g_uiInstances) windows.emplace_back(state->hWnd, state->ownerThreadId);
+    }
+    return windows;
+}
 
 static void PostUiUpdate() {
     // Never resolve XAML refs on the fetch thread; marshal first.
     if (g_unloading || !g_uiInjected.load(std::memory_order_acquire)) return;
 
-    for (HWND hWnd : FindCurrentProcessTaskbarWnds()) {
-        RunFromWindowThread(hWnd, [](void* param) -> bool {
+    for (auto& window : QuotaTaskbars()) {
+        if (g_unloading) break;
+        RunFromWindowThread(window.first, [](void* param) -> bool {
             try {
-                HWND hWnd = static_cast<HWND>(param);
+                auto [hWnd, owner] = *static_cast<std::pair<HWND, DWORD>*>(param);
+                if (owner != GetCurrentThreadId()) return false;
                 auto* state = FindUiState(hWnd);
-                if (!g_unloading && state && state->quotaGrid) UpdateQuotaUi(*state);
+                if (!g_unloading && state && state->ownerThreadId == owner && state->quotaGrid) UpdateQuotaUi(*state);
             } catch (...) {
                 Wh_Log(L"Taskbar update: exception");
             }
             return true;
-        }, hWnd);
+        }, &window);
     }
 }
 
@@ -173,8 +185,19 @@ static std::vector<TaskbarDisplayInfo> FindCurrentProcessTaskbarDisplays() {
         bool secondary = _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0;
         if (!primary && !secondary) return TRUE;
 
+        // An auto-hidden taskbar can overlap the next screen. Prefer Explorer's assignment;
+        // if that handle went stale, don't guess its identity from a neighbouring display.
         int monitorNumber = 0;
-        HMONITOR hMonitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+        auto hMonitor = reinterpret_cast<HMONITOR>(GetPropW(hWnd, L"TaskbarMonitor"));
+        if (!hMonitor) hMonitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONULL);
+        MONITORINFOEXW monitorInfo{};
+        monitorInfo.cbSize = sizeof(monitorInfo);
+        if (!hMonitor || !GetMonitorInfoW(hMonitor, &monitorInfo)) {
+            // Preserve the number-only order and size, never a guessed device name.
+            hMonitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+            if (!hMonitor || !GetMonitorInfoW(hMonitor, &monitorInfo)) monitorInfo = {};
+            monitorInfo.szDevice[0] = L'\0';
+        }
         if (hMonitor) {
             for (size_t i = 0; i < ctx->monitors->size(); ++i) {
                 if ((*ctx->monitors)[i] == hMonitor) {
@@ -183,13 +206,7 @@ static std::vector<TaskbarDisplayInfo> FindCurrentProcessTaskbarDisplays() {
                 }
             }
         }
-        MONITORINFO monitorInfo{};
-        monitorInfo.cbSize = sizeof(monitorInfo);
-        RECT rect{};
-        if (hMonitor && GetMonitorInfoW(hMonitor, &monitorInfo)) {
-            rect = monitorInfo.rcMonitor;
-        }
-        ctx->windows->push_back({hWnd, primary, monitorNumber, rect});
+        ctx->windows->push_back({hWnd, primary, monitorNumber, monitorInfo.rcMonitor, monitorInfo.szDevice, {}});
         return TRUE;
     }, reinterpret_cast<LPARAM>(&ctx));
 
@@ -205,31 +222,121 @@ static std::vector<TaskbarDisplayInfo> FindCurrentProcessTaskbarDisplays() {
     return windows;
 }
 
-static std::vector<HWND> FindCurrentProcessTaskbarWnds() {
-    TaskbarMonitorMode mode;
-    int targetMonitorNumber;
+// Match each active target to its source's GDI display, including every target of a mirrored
+// source. These calls can block: injection worker or settings thread only, outside all locks.
+static void IdentifyMonitors(std::vector<TaskbarDisplayInfo>& displays) {
+    if (displays.empty() || g_unloading) return;
+    std::vector<DISPLAYCONFIG_PATH_INFO> paths;
+    std::vector<DISPLAYCONFIG_MODE_INFO> modes;
+    LONG result = ERROR_INSUFFICIENT_BUFFER;
+    for (int attempt = 0; result == ERROR_INSUFFICIENT_BUFFER && attempt < 3 && !g_unloading; ++attempt) {
+        UINT32 pathCount = 0, modeCount = 0;
+        result = GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount);
+        if (result != ERROR_SUCCESS) return;
+        paths.resize(pathCount);
+        modes.resize(modeCount);
+        result = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount, modes.data(), nullptr);
+        if (result == ERROR_SUCCESS) paths.resize(pathCount);
+    }
+    if (result != ERROR_SUCCESS) return;
+
+    std::vector<std::pair<std::wstring, MonitorIdentity>> monitors;
+    for (const auto& path : paths) {
+        if (g_unloading) return;
+        DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+        source.header = {DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, sizeof(source), path.sourceInfo.adapterId, path.sourceInfo.id};
+        DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
+        target.header = {DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, sizeof(target), path.targetInfo.adapterId, path.targetInfo.id};
+        if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS || !source.viewGdiDeviceName[0]) continue;
+        if (DisplayConfigGetDeviceInfo(&target.header) != ERROR_SUCCESS || !target.monitorDevicePath[0]) {
+            // Don't offer part of a mirrored group, or discard other displays' valid identities.
+            monitors.push_back({source.viewGdiDeviceName, {}});
+            continue;
+        }
+        const std::wstring_view id = target.monitorDevicePath;
+        std::wstring name = target.monitorFriendlyDeviceName;
+        if (name.empty()) {
+            // A built-in panel may have only its model ID, as in \\?\DISPLAY#BOE0A1B#...
+            const size_t begin = id.find(L'#') + 1;
+            name = id.substr(begin, id.find(L'#', begin) - begin);
+        }
+        monitors.push_back({source.viewGdiDeviceName, {std::wstring(id), std::move(name)}});
+    }
+
+    // Windows can reassign GDI names during the query. Don't join different configurations,
+    // even if the display-change message is still waiting on this thread.
+    if (g_unloading) return;
+    const auto now = FindCurrentProcessTaskbarDisplays();
+    if (!std::equal(displays.begin(), displays.end(), now.begin(), now.end(), [](const auto& a, const auto& b) {
+            return a.hWnd == b.hWnd && a.device == b.device && a.primary == b.primary;
+        })) return;
+    for (auto& display : displays) {
+        for (const auto& [device, monitor] : monitors) {
+            if (device != display.device) continue;
+            if (monitor.path.empty()) {
+                display.monitors.clear();
+                break;
+            }
+            display.monitors.push_back(monitor);
+        }
+    }
+}
+
+// Only the injection worker remembers a discovery. While Windows can't identify a monitor,
+// keep its last known taskbar if still present. Never substitute the old number for a path.
+struct QuotaDestinations {
+    ULONGLONG generation = 0;
+    TaskbarMonitorMode mode = TaskbarMonitorMode::Primary;
+    int number = 1;
+    std::wstring path;
+    std::vector<HWND> windows;
+    bool missing = false;  // The primary taskbar stands in after the grace period
+    bool unsure = false;   // Retry even if placement succeeded
+};
+
+static QuotaDestinations FindQuotaTaskbars(const QuotaDestinations& last) {
+    QuotaDestinations next;
     {
         std::lock_guard<std::mutex> lk(g_settingsMutex);
-        mode = g_settings.taskbarMonitorMode;
-        targetMonitorNumber = g_settings.taskbarMonitorNumber;
+        next.generation = g_settingsGeneration;
+        next.mode = g_settings.taskbarMonitorMode;
+        next.number = g_settings.taskbarMonitorNumber;
+        next.path = g_settings.taskbarMonitor.path;
     }
-    std::vector<TaskbarDisplayInfo> windows = FindCurrentProcessTaskbarDisplays();
-
-    std::vector<HWND> result;
-    result.reserve(windows.size());
-    if (mode == TaskbarMonitorMode::Specific) {
-        if (targetMonitorNumber >= 1 && targetMonitorNumber <= (int)windows.size()) {
-            result.push_back(windows[targetMonitorNumber - 1].hWnd);
+    auto displays = FindCurrentProcessTaskbarDisplays();
+    if (displays.empty()) return next;
+    if (next.mode != TaskbarMonitorMode::Specific) {
+        for (const auto& display : displays) {
+            if (next.mode == TaskbarMonitorMode::All || display.primary) next.windows.push_back(display.hWnd);
         }
-        return result;
+        return next;
     }
 
-    for (const auto& window : windows) {
-        if (mode != TaskbarMonitorMode::Primary || window.primary) {
-            result.push_back(window.hWnd);
+    if (next.path.empty()) {
+        if (next.number > 0 && size_t(next.number) <= displays.size()) {
+            next.windows.push_back(displays[next.number - 1].hWnd);
+        }
+    } else {
+        IdentifyMonitors(displays);
+        for (const auto& display : displays) {
+            if (HasMonitor(display.monitors, next.path)) {
+                next.windows = {display.hWnd};
+                next.unsure = false;
+                break;
+            }
+            if (display.monitors.empty()) {
+                next.unsure = true;
+                if (last.path == next.path && !last.missing && !last.windows.empty() && last.windows[0] == display.hWnd) {
+                    next.windows = {display.hWnd};
+                }
+            }
         }
     }
-    return result;
+    if (next.windows.empty() && displays.front().primary) {
+        next.missing = true;
+        next.windows.push_back(displays.front().hWnd);
+    }
+    return next;
 }
 
 // Registry access is locked, while state contents remain owner-UI-thread-only. Raw pointers stay

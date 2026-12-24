@@ -627,6 +627,8 @@ static constexpr I18nEntry kI18nCatalogFr[] = {
     {L"", L"This account was removed. Its saved history stays until it expires or is deleted.",
      L"Ce compte a été retiré. Son historique enregistré est conservé jusqu’à son expiration ou sa suppression."},
     {L"", L"This change couldn't be saved.", L"Cette modification n’a pas pu être enregistrée."},
+    {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
+     L"Ce choix dépend du numéro d’écran. Sélectionnez un écran pour que les barres restent sur ce moniteur."},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",

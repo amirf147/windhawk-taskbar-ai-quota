@@ -71,6 +71,7 @@ int InternalWh_GetIntValue(void*, PCWSTR name, int fallback) {
 BOOL InternalWh_SetIntValue(void*, PCWSTR name, int value) {
     EngineCall();
     std::lock_guard<std::mutex> lock(g_testMutex);
+    if (wcscmp(name, L"settings_v1_len") == 0 && g_faults.failLength.exchange(false)) return FALSE;
     g_testInts[name] = value;
     return TRUE;
 }
@@ -88,6 +89,10 @@ size_t InternalWh_GetStringValue(void*, PCWSTR name, PWSTR buffer, size_t size) 
 BOOL InternalWh_SetStringValue(void*, PCWSTR name, PCWSTR value) {
     EngineCall();
     std::lock_guard<std::mutex> lock(g_testMutex);
+    if (wcscmp(name, L"settings_v1") == 0) {
+        if (g_faults.failJson.exchange(false)) return FALSE;
+        ++g_faults.settingsWrites;
+    }
     g_testStrings[name] = value;
     return TRUE;
 }
@@ -127,6 +132,7 @@ BOOL InternalWh_HookSymbols(void*, HMODULE, const WH_SYMBOL_HOOK* hooks, size_t 
 
 // ---- What the mod calls of Windows, watched or cut off
 #include "watch-http.hpp"
+#include "display-windows.hpp"
 
 // The events it made that are open, and those it closed.
 static std::set<HANDLE> g_testEvents, g_testClosedEvents;
@@ -167,16 +173,31 @@ static bool Fails(std::atomic<int>& left) {
     return false;
 }
 static HHOOK TestSetWindowsHookEx(int id, HOOKPROC proc, HINSTANCE module, DWORD thread) {
-    if (Fails(g_faults.hooksFail)) {
+    const bool refused = thread && thread == g_faults.unreachable;
+    if (refused && g_displayTick) ++g_faults.refusedWorkerHooks;
+    if (refused || Fails(g_faults.hooksFail)) {
         SetLastError(ERROR_NOT_ENOUGH_MEMORY);
         return nullptr;
     }
     return SetWindowsHookExW(id, proc, module, thread);
 }
-static LRESULT TestSendMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+static bool LoseCleanup(HWND window, UINT message) {
     static const UINT cleanup = RegisterWindowMessageW(L"Windhawk_CleanupQuotaUi_" WH_MOD_ID);
-    if (message == cleanup && Fails(g_faults.cleanupsLost)) return 0;
+    if (message != cleanup) return false;
+    if (g_faults.unreachable && GetWindowThreadProcessId(window, nullptr) == g_faults.unreachable) {
+        ++g_faults.refusedCleanups;
+        return true;
+    }
+    return Fails(g_faults.cleanupsLost);
+}
+static LRESULT TestSendMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (LoseCleanup(window, message)) return 0;
     return SendMessageW(window, message, wParam, lParam);
+}
+static LRESULT TestSendMessageTimeout(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT flags, UINT timeout,
+                                      PDWORD_PTR result) {
+    if (LoseCleanup(window, message)) return 0;
+    return SendMessageTimeoutW(window, message, wParam, lParam, flags, timeout, result);
 }
 static std::map<SOCKET, DWORD> g_testListeners;
 static SOCKET TestSocket(int family, int type, int protocol) {
@@ -207,6 +228,7 @@ static HRESULT TestKnownFolder(REFKNOWNFOLDERID, DWORD, HANDLE, PWSTR* path) {
 #define SetEvent TestSetEvent
 #define SetWindowsHookExW TestSetWindowsHookEx
 #define SendMessageW TestSendMessage
+#define SendMessageTimeoutW TestSendMessageTimeout
 #define socket(family, type, protocol) TestSocket(family, type, protocol)
 #define closesocket(closing) TestCloseSocket(closing)
 #define SHGetKnownFolderPath TestKnownFolder
@@ -223,10 +245,28 @@ static LoginDialogState* SignInState() {
     return window ? reinterpret_cast<LoginDialogState*>(GetWindowLongPtrW(window, GWLP_USERDATA)) : nullptr;
 }
 
+// Exercise the settings window's actual save path, including on number-only builds tested with --source.
+template <typename Edits = SettingsEdits>
+static int TestShowOn(int value) {
+    SettingsProductionStore store;
+    Edits edits{store};
+    edits.Reload();
+    if constexpr (requires { edits.ChooseDisplay(value, edits.baseline.status.displays); }) {
+        return edits.ChooseDisplay(value, edits.baseline.status.displays);
+    } else {
+        return edits.Commit(0, SettingsField::ShowOn, value);
+    }
+}
+
 static TestApi g_testApi{
-    .prepare = [](PCWSTR storage, PCWSTR only) {
+    .prepare = [](PCWSTR storage, PCWSTR only, const TestSettings* seed) {
         g_testStorage = storage;
         g_http.unloading = &g_unloading;
+        if (seed) {
+            g_testStrings[L"settings_v1"] = seed->json;
+            g_testInts[L"settings_v1_len"] = seed->length;
+            return;
+        }
         Settings settings;
         for (PCWSTR provider : {L"anthropic", L"openai", L"copilot", L"opencode", L"antigravity"}) {
             if (only && wcscmp(provider, only) != 0) continue;
@@ -252,6 +292,27 @@ static TestApi g_testApi{
     .uninit = [] { Wh_ModUninit(); },
     .engine = [](bool there) { g_testEngineGone = !there; },
     .startTaskbar = [] { g_testStartTaskbar(nullptr); },
+    .displays = [](const std::vector<FakeDisplay>& displays) {
+        std::lock_guard lock(g_testMutex);
+        g_testDisplays = displays;
+    },
+    .showOn = TestShowOn<>,
+    .toggleHover = [] {
+        SettingsProductionStore store;
+        SettingsEdits edits{store};
+        edits.Reload();
+        return edits.Commit(0, SettingsField::ShowDetailsOnHover, !edits.baseline.settings.showDetailsOnHover);
+    },
+    .side = [](HWND bar) { SetSideTaskbar(bar, true, false); },
+    .sideNote = [] {
+        const auto notes = SettingsProductionStore().Load().status.sideTaskbars;
+        return notes.empty() ? 0 : notes.front().display;
+    },
+    .stored = [] {
+        std::lock_guard lock(g_testMutex);
+        return TestSettings{g_testStrings.at(L"settings_v1"), g_testInts.at(L"settings_v1_len")};
+    },
+    .unloading = [] { return g_unloading.load(); },
     .pauseAt =
         [](bool fetchThread) {
             g_testFetchEvent = g_refreshEvent;

@@ -176,7 +176,22 @@ With the same preview:
 
 - interface language: **Automatic** (the default), English, or another language by its own name,
   per Windows user, as described under [Languages](../README.md#languages)
-- show on: the primary display, all displays, or a detected display with its resolution
+- **Show on**: the primary display, all displays, or one monitor. The list shows the current
+  taskbar number (primary first, not necessarily Windows' number), monitor name and resolution.
+  - Choosing a display follows that monitor even if its number changes or another display becomes
+    primary. Windows identifies it by its device path; switching ports or docks can change that
+    path. Mirrored monitors share a taskbar. Choosing a mirrored display keeps the selected monitor
+    if it's in the group, otherwise the first one listed.
+  - If the monitor has no taskbar, the bars wait five seconds after display changes settle, then
+    use the primary taskbar until the chosen one returns. The choice stays marked **unavailable**
+    even if another monitor takes its number. If Windows can't identify monitors, the bars keep
+    their last known taskbar if it's still there. The list retries, but where Windows never supplies
+    identities (possible in a remote session), **unavailable** displays can't be newly selected.
+  - Before 2.30.0 only the number was saved. It keeps working, with the same fallback if the number
+    is missing, even if the list can't identify the monitor and marks it unavailable. The mod
+    can't tell whether that number now belongs to another monitor. Select a
+    display again to follow the monitor instead. On a downgrade, 2.29.x uses the number at selection
+    time; saving shared settings there drops the monitor identity.
 - show details on hover: resting the pointer on a column opens its details flyout (on by default)
 - work days only (off by default), with the **first** and **last work day** (Monday and Friday by
   default; the days between are work days too, and the run can wrap, as Sunday to Thursday does):

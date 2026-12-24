@@ -212,8 +212,8 @@ static void RunI18nSettingsTests() {
         CHECK(Control(frame, SettingsField::Language).text == L"Automatisch (Deutsch)");
         const UiItem& showOn = Control(frame, SettingsField::ShowOn);
         CHECK((TestOptionTexts(showOn) == std::vector<std::wstring>{L"Nur Hauptbildschirm", L"Alle Bildschirme",
-                                                                     L"Bildschirm 1 \u2013 2560x1440 (Hauptbildschirm)",
-                                                                     L"Bildschirm 2 \u2013 1920x1080"}));
+                                                                     L"Bildschirm 1 (DELL U2720Q) \u2013 2560x1440 (Hauptbildschirm)",
+                                                                     L"Bildschirm 2 (DELL U2422H) \u2013 1920x1080"}));
         float widest = std::ceil(UiLayoutSize(UiLayout(g, showOn.options[2].text, UiTextStyleFor(UiFont::Body), 10000,
                                                        false)).width);
         float card = 0;

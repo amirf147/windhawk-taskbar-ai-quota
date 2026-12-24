@@ -49,10 +49,12 @@ struct SettingsProductionStore final : SettingsStore {
         // Display N is the Nth taskbar in the order the taskbar code targets (primary first).
         // The preview takes the primary taskbar's thickness, converted with that taskbar's DPI.
         std::vector<TaskbarDisplayInfo> taskbars = FindCurrentProcessTaskbarDisplays();
+        IdentifyMonitors(taskbars);
         for (size_t i = 0; i < taskbars.size(); i++) {
             const RECT& rect = taskbars[i].rect;
             status.displays.push_back({int(i) + 1, int(std::abs(rect.right - rect.left)),
-                                       int(std::abs(rect.bottom - rect.top)), taskbars[i].primary});
+                                       int(std::abs(rect.bottom - rect.top)), taskbars[i].primary,
+                                       std::move(taskbars[i].monitors)});
             RECT window{};
             if (taskbars[i].primary && !status.taskbarHeight && GetWindowRect(taskbars[i].hWnd, &window)) {
                 status.taskbarHeight = double(std::min(window.bottom - window.top, window.right - window.left)) *
@@ -63,8 +65,8 @@ struct SettingsProductionStore final : SettingsStore {
         {
             const bool startArea = IsStartAreaPlacement(baseline.settings.placement);
             const bool start = baseline.settings.placement == TaskbarPlacement::RightOfStart;
-            std::vector<HWND> shown = FindCurrentProcessTaskbarWnds();
             std::lock_guard<std::mutex> lock(g_placementMutex);
+            const auto& shown = g_quotaDestinations;
             for (size_t i = 0; i < taskbars.size(); i++) {
                 if (std::find(shown.begin(), shown.end(), taskbars[i].hWnd) == shown.end()) continue;
                 for (const SideTaskbarRecord& record : g_sideTaskbars) {
@@ -91,7 +93,8 @@ struct SettingsProductionStore final : SettingsStore {
     // taskbar update runs after the lock is released. A language change also rebuilds the usage
     // history window; one alone doesn't wake polling, and one that keeps the shown language
     // (Automatic resolving to the explicit choice) rebuilds no taskbar.
-    SettingsSaveResult Apply(SettingsField field, int value, bool& replaceBlocked) override {
+    SettingsSaveResult Apply(SettingsField field, int value, const MonitorIdentity& monitor,
+                             bool& replaceBlocked) override {
         std::unique_lock<std::mutex> configLock(g_configEditMutex);
         Settings settings;
         {
@@ -99,7 +102,7 @@ struct SettingsProductionStore final : SettingsStore {
             settings = g_settings;
         }
         Settings before = settings;
-        SettingsAssign(settings, field, value);
+        SettingsAssign(settings, field, value, monitor);
         bool language = settings.language != before.language;
         before.language = settings.language;
         bool poll = settings != before;

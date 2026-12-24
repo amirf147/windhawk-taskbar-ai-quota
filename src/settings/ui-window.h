@@ -210,6 +210,13 @@ struct SettingsUiClient final : UiHostClient {
         view.theme = host.theme.kind;
         view.transparencyEffects = host.theme.transparency;
         view.status = edits.baseline.status;
+        // This window's query can fail independently of the worker's. Retry without interrupting
+        // an open list or committing any drafts.
+        if (page == SettingsUiPage::Behavior &&
+            (view.status.displays.empty() || std::any_of(view.status.displays.begin(), view.status.displays.end(),
+                                                         [](const auto& display) { return display.monitors.empty(); }))) {
+            SetTimer(host.main, kSettingsRefreshTimer, kChosenTaskbarWaitMs, nullptr);
+        }
         view.drafts = edits.drafts;
         view.pollCustom = pollCustom;
         view.hiddenPollCustom = hiddenPollCustom;
@@ -300,6 +307,9 @@ struct SettingsUiClient final : UiHostClient {
                 break;
             case UiActionKind::Command:
                 switch (field) {
+                    case SettingsField::ShowOn:
+                        Report(host, edits.ChooseDisplay(action.value, view.status.displays));
+                        break;
                     case SettingsField::PollMinutes:
                         // The interval dropdown: a preset, or 0 for Custom, which only shows the
                         // custom box and moves focus there.
@@ -787,7 +797,7 @@ struct SettingsUiClient final : UiHostClient {
                 if (wParam == kSettingsRefreshTimer) {
                     if (!host.popup.open) {
                         KillTimer(host.main, kSettingsRefreshTimer);
-                        UiHostRequestRebuild(host, false);
+                        PostMessageW(host.main, kSettingsRefreshMessage, 0, 0);
                     }
                     return true;
                 }

@@ -33,7 +33,8 @@ struct TestStore final : SettingsStore {
         log.push_back(L"load");
         return {settings, status};
     }
-    SettingsSaveResult Apply(SettingsField field, int value, bool& replaceBlocked) override {
+    SettingsSaveResult Apply(SettingsField field, int value, const MonitorIdentity& monitor,
+                             bool& replaceBlocked) override {
         log.push_back(L"apply " + std::to_wstring(int(field)) + L"=" + std::to_wstring(value));
         applies++;
         if (failNext > 0) {
@@ -41,7 +42,7 @@ struct TestStore final : SettingsStore {
             return SettingsSaveResult::Failed;
         }
         Settings next = settings;
-        SettingsAssign(next, field, value);
+        SettingsAssign(next, field, value, monitor);
         if (normalize) normalize(next);
         bool changed = !(next == settings);
         if (changed && replaceUnconfirmed) {
@@ -756,7 +757,8 @@ static SettingsView TestView(SettingsUiPage page) {
     SettingsView view;
     view.page = page;
     view.settings = StackedSettings();
-    view.status.displays = {{1, 2560, 1440, true}, {2, 1920, 1080, false}};
+    view.status.displays = {{1, 2560, 1440, true, {{L"A", L"DELL U2720Q"}}},
+                            {2, 1920, 1080, false, {{L"B", L"DELL U2422H"}}}};
     view.status.historyFolder = L"C:\\Users\\clero\\AppData\\Local\\TaskbarAIQuota\\taskbar-ai-quota";
     return view;
 }
@@ -783,6 +785,74 @@ static int TextCount(const UiFrame& frame, std::wstring_view text) {
 }
 
 static void RunPageTests() {
+    Run("show on: the displayed rows survive baseline reloads, failed saves and close", [] {
+        TestStore store;
+        const auto rows = TestView(SettingsUiPage::Behavior).status.displays;
+        const auto& selected = rows[1].monitors.front();
+        store.status.displays = rows;
+        // A choice from a version that recorded just a number.
+        SettingsAssign(store.settings, SettingsField::ShowOn, 2);
+        SettingsEdits edits(store);
+        edits.Reload();
+        edits.SetText(0, kPoll, L"37");
+        store.status.displays[1].monitors[0].path = L"C";
+        edits.Reload();
+        CHECK(edits.Projection().pollMinutes == 37 && store.settings.pollMinutes == 10);
+        CHECK(store.settings.taskbarMonitor.path.empty());
+        CHECK(edits.Commit(0, SettingsField::ShowDetailsOnHover, 0) == 0);
+        CHECK(store.settings.taskbarMonitor.path.empty() && store.settings.taskbarMonitorNumber == 2);
+
+        // Click the very same number in the still-open popup. It's B there, not C.
+        store.failNext = 1;
+        CHECK(edits.ChooseDisplay(2, rows) == 1 && edits.Projection().taskbarMonitor == selected);
+        CHECK(store.settings.taskbarMonitor.path.empty());
+        edits.Reload();
+        CHECK(edits.ChooseDisplay(kShowOnAbsent, store.status.displays) == 0);
+        CHECK(edits.PrepareClose() == SettingsCloseResult::Saved);
+        CHECK(store.settings.taskbarMonitor == selected && store.settings.pollMinutes == 37);
+
+        // A blocked save retried after the confirmation also uses the original monitor.
+        store.replaceUnconfirmed = true;
+        CHECK(edits.ChooseDisplay(2, store.status.displays) == 1);
+        store.status.displays = rows;
+        edits.Reload();
+        CHECK(edits.AnswerReplace(true) == 0 && store.settings.taskbarMonitor.path == L"C");
+        auto mirrored = rows;
+        mirrored[1].monitors.push_back(store.settings.taskbarMonitor);
+        CHECK(edits.ChooseDisplay(2, mirrored) == 0 && store.settings.taskbarMonitor.path == L"C");
+        CHECK(edits.ChooseDisplay(-1, rows) == 0 && store.settings.taskbarMonitor.path.empty());
+        CHECK(edits.ChooseDisplay(2, mirrored) == 0 && store.settings.taskbarMonitor == selected);
+        mirrored[1].monitors.clear();
+        CHECK(edits.ChooseDisplay(2, mirrored) == 0 && store.settings.taskbarMonitor == selected);
+        CHECK(edits.ChooseDisplay(0, rows) == 0 && store.settings.taskbarMonitor.path.empty());
+    });
+    Run("show on: mark by path even with identical models, a reused number or a shared taskbar", [] {
+        SettingsView view = TestView(SettingsUiPage::Behavior);
+        auto& displays = view.status.displays;
+        const MonitorIdentity chosen{L"C", L"DELL U2422H"};
+        SettingsAssign(view.settings, SettingsField::ShowOn, 3, chosen);
+        auto list = [&] {
+            UiFrame frame;
+            SettingsUiBuildFrame(TestGraphics(), view, {1000, 820}, frame);
+            const auto& field = Control(frame, SettingsField::ShowOn);
+            CHECK(std::count_if(field.options.begin(), field.options.end(), [&](const auto& option) {
+                return option.value == field.action.value;
+            }) == 1);
+            return field;
+        };
+        displays[1].monitors = {chosen};
+        CHECK(list().text == L"Display 2 (DELL U2422H) - 1920x1080");
+        displays.push_back({3, 1920, 1080, false, {{L"B", chosen.name}}});
+        CHECK(list().action.value == 2);
+        displays[1].monitors = {{L"D", chosen.name}};
+        CHECK(list().text == L"Display DELL U2422H - unavailable" && list().action.value == kShowOnAbsent);
+        displays[0].monitors.push_back(chosen);
+        CHECK(list().text == L"Display 1 (DELL U2720Q, DELL U2422H) - 2560x1440 (primary)");
+        displays[0].monitors.clear();
+        CHECK(list().options[2].text == L"Display 1 - unavailable" && list().action.value == kShowOnAbsent);
+        displays[2].monitors = {chosen};
+        CHECK(list().action.value == 3 && list().options.size() == 5);
+    });
     Run("behavior page: controls follow the projection; displays; custom interval", [] {
         UiGraphics& g = TestGraphics();
         SettingsView view = TestView(SettingsUiPage::Behavior);
@@ -790,8 +860,8 @@ static void RunPageTests() {
         SettingsUiBuildFrame(g, view, {1000, 820}, frame);
         const UiItem& showOn = Control(frame, SettingsField::ShowOn);
         CHECK(showOn.kind == UiItemKind::Dropdown && showOn.text == L"Primary display only");
-        CHECK_NEAR(showOn.rect.right - showOn.rect.left, 260);
-        CHECK(showOn.options.size() == 4 && showOn.options[2].text == L"Display 1 - 2560x1440 (primary)" &&
+        CHECK_NEAR(showOn.rect.right - showOn.rect.left, UiDropdownWidth(g, showOn.options));
+        CHECK(showOn.options.size() == 4 && showOn.options[2].text == L"Display 1 (DELL U2720Q) - 2560x1440 (primary)" &&
               showOn.options[3].value == 2);
         const UiItem& poll = Control(frame, kPoll, 8);
         CHECK(poll.text == L"10 minutes" && poll.options.back().text == L"Custom");
@@ -837,6 +907,7 @@ static void RunPageTests() {
         frame = {};
         SettingsUiBuildFrame(g, view, {1000, 820}, frame);
         CHECK(Control(frame, SettingsField::ShowOn).text == L"Display 3 - unavailable");
+        CHECK(HasText(frame, L"This choice follows the display number."));
         CHECK(Control(frame, kPoll, 8).text == L"Custom");
         CHECK(Control(frame, kPoll).kind == UiItemKind::NumberBox && Control(frame, kPoll).enabled &&
               Control(frame, kPoll).text == L"7x" && TextCount(frame, L"Custom interval") == 1);
