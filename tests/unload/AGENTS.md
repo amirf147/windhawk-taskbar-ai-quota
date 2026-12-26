@@ -29,12 +29,17 @@ lines are measurements, never checked. `UNLOAD_TEST_LOG=1` prints the mod's log 
   testing Windows' device paths and Explorer's behavior on unplug still needs hardware. Keep the
   first XAML thread alive until process exit: ending it before other islands close can crash XAML.
 
-The host requests no crash dialogs and stops the suite on a crash. It runs on a hidden desktop, with
-HKCU redirected to `HKCU\Software\ModUnloadTest-<pid>` (deleted after each scenario; an aborted run
-leaves it), made-up sign-ins in memory, and browser launches, tray notifications and process searches
-cut off in `mod.cpp`. Cut off there whatever new call could reach the user or a real server. Requests
-go only where the scenario says. Toasts aren't cut off: never let a server here answer with a valid
-reading.
+Up to six scenarios run together, starting from the end of the list. The two 60-moment scenarios
+run last, alone and one at a time. Results print in catalog order with one summary. The host requests
+no crash dialogs. A crash stops new launches but lets running scenarios finish; a 240 s timeout fails
+only that scenario.
+
+Each scenario gets its own hidden desktop, `work/<index>/` and redirected HKCU at
+`HKCU\Software\ModUnloadTest-<host-pid>-<index>` (deleted afterward; an aborted run can leave it).
+Indices start at zero in filtered catalog order. Sign-ins are made up, in memory; `mod.cpp` cuts off
+browser launches, tray notifications and process searches. Cut off there whatever new call could reach
+the user or a real server. Requests go only where the scenario says. Toasts aren't cut off: never let
+a server here answer with a valid reading.
 
 Limits: Windhawk's engine, its hooking and its wait for threads inside the mod are imitated by their
 order only. The real taskbar's tree, its several threads, other mods and real servers need Explorer.

@@ -7,8 +7,13 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <memory>
+#include <mutex>
 #include <random>
 #include <string>
+#include <system_error>
+#include <thread>
+#include <type_traits>
 #include <vector>
 
 #include "../crash-guard.hpp"
@@ -430,6 +435,7 @@ static void RestartsAtRandomMoments(int count) {
 struct Scenario {
     std::string name;
     std::function<void()> run;
+    bool alone = false;
 };
 static std::vector<Scenario> Scenarios() {
     auto request = [](Server kind, bool plain) { return [=] { StopDuringRequest(Serve(kind), plain, nullptr); }; };
@@ -441,7 +447,7 @@ static std::vector<Scenario> Scenarios() {
         {"requests: an address nobody has", [] { StopDuringRequest(0, false, L"192.0.2.1"); }},
         {"requests: a local language server that never answers", [] { StopDuringRequest(Serve(Server::Silent), true, nullptr, L"antigravity"); }},
         {"requests: a local language server whose answer drips", [] { StopDuringRequest(Serve(Server::BodyDrip), true, nullptr, L"antigravity"); }},
-        {"requests: 60 moments of requests that are answered", [] { StopAtRandomMoments(60); }},
+        {"requests: 60 moments of requests that are answered", [] { StopAtRandomMoments(60); }, true},
         {"sign-in: asking for a code", StopDuringCodeRequest},
         {"sign-in: exchanging a code", StopDuringCodeExchange},
         {"sign-in: its window open", StopWithSignInWindow},
@@ -454,7 +460,7 @@ static std::vector<Scenario> Scenarios() {
         {"taskbar: its thread ended", TaskbarThreadEnded},
         {"restart: held just before it signals the fetch thread", [] { RestartHeld(true); }},
         {"restart: held just before that, past its first check", [] { RestartHeld(false); }},
-        {"restart: 60 random moments", [] { RestartsAtRandomMoments(60); }},
+        {"restart: 60 random moments", [] { RestartsAtRandomMoments(60); }, true},
         {"displays: Primary and All", PrimaryAndAll},
         {"displays: choice 3 with 2 unplugged", ThirdBecomesSecond},
         {"displays: choice 2 with 2 unplugged", SecondGoes},
@@ -495,10 +501,10 @@ static int Child(const std::wstring& key, const std::string& name) {
     }
     WSADATA winsock;
     if (WSAStartup(MAKEWORD(2, 2), &winsock)) return 2;
-    winrt::init_apartment();
-    g_answers = Serve(Server::Answers);
     int result = 1;
     try {
+        winrt::init_apartment();
+        g_answers = Serve(Server::Answers);
         for (const Scenario& scenario : Scenarios()) {
             if (scenario.name != name) continue;
             scenario.run();
@@ -520,6 +526,13 @@ static int Child(const std::wstring& key, const std::string& name) {
     return result;
 }
 
+struct Result {
+    std::string name;
+    enum { Skipped, Passed, Failed, TimedOut, Crashed } status = Skipped;
+    DWORD code = 0;
+    std::string output;
+};
+
 int wmain(int argc, wchar_t** argv) {
     SuppressCrashDialogs();
     setvbuf(stdout, nullptr, _IONBF, 0);
@@ -529,64 +542,140 @@ int wmain(int argc, wchar_t** argv) {
         return Child(argv[4], winrt::to_string(argv[5]));
     }
     if (argc < 3) return 2;
-    const std::wstring id = L"ModUnloadTest-" + std::to_wstring(GetCurrentProcessId());
-    HDESK desktop = CreateDesktopW(id.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
-    if (!desktop) return 2;
     std::vector<std::string> wanted;
     for (int i = 3; i < argc; i++) wanted.push_back(winrt::to_string(argv[i]));
-    wchar_t self[MAX_PATH];
-    GetModuleFileNameW(nullptr, self, MAX_PATH);
-    const std::wstring key = L"Software\\" + id;
-    int passed = 0, failed = 0, checks = 0;
+    std::vector<Result> results;
+    std::vector<size_t> jobs, alone;
     for (const Scenario& scenario : Scenarios()) {
         if (!wanted.empty() && std::none_of(wanted.begin(), wanted.end(), [&](const std::string& part) {
                 return scenario.name.find(part) != std::string::npos;
             })) {
             continue;
         }
-        const std::filesystem::path work = std::filesystem::path(argv[1]) / std::to_wstring(passed + failed);
-        std::filesystem::create_directories(work / L"storage");
-        std::wstring command = L"\"" + std::wstring(self) + L"\" --scenario \"" + work.wstring() + L"\" \"" + argv[2] + L"\" " + key +
-                               L" \"" + Wide(scenario.name) + L"\"";
-        HANDLE read = nullptr, write = nullptr;
-        SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
-        CreatePipe(&read, &write, &inherit, 0);
-        SetHandleInformation(read, HANDLE_FLAG_INHERIT, 0);
-        std::wstring desktopName = id;
-        STARTUPINFOW startup{sizeof(startup)};
-        startup.lpDesktop = desktopName.data();
-        startup.dwFlags = STARTF_USESTDHANDLES;
-        startup.hStdOutput = startup.hStdError = write;
-        PROCESS_INFORMATION process{};
-        if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) return 2;
-        CloseHandle(write);
-        std::string output;
-        std::thread reader([&] {
-            char buffer[4096];
-            DWORD size = 0;
-            while (ReadFile(read, buffer, sizeof(buffer), &size, nullptr) && size) output.append(buffer, size);
-        });
-        const bool ended = WaitForSingleObject(process.hProcess, 240000) == WAIT_OBJECT_0;
-        if (!ended) TerminateProcess(process.hProcess, 3);
-        WaitForSingleObject(process.hProcess, INFINITE);
-        DWORD code = 0;
-        GetExitCodeProcess(process.hProcess, &code);
-        reader.join();
-        for (HANDLE handle : {read, process.hProcess, process.hThread}) CloseHandle(handle);
-        RegDeleteTreeW(HKEY_CURRENT_USER, key.c_str());
+        (scenario.alone ? alone : jobs).push_back(results.size());
+        results.push_back({scenario.name});
+    }
+
+    const auto prefix = L"ModUnloadTest-" + std::to_wstring(GetCurrentProcessId()) + L"-";
+    wchar_t self[MAX_PATH];
+    const DWORD length = GetModuleFileNameW(nullptr, self, MAX_PATH);
+    std::mutex launch;
+    bool stopped = false;
+    auto run = [&](size_t index) {
+        Result& result = results[index];
+        try {
+            if (!length || length >= MAX_PATH) throw std::runtime_error("Cannot locate the test host");
+            const auto number = std::to_wstring(index);
+            std::wstring id = prefix + number;
+            const std::wstring key = L"Software\\" + id;
+            const auto work = std::filesystem::path(argv[1]) / number;
+            std::filesystem::create_directories(work / L"storage");
+            std::wstring command = L"\"" + std::wstring(self) + L"\" --scenario \"" + work.wstring() + L"\" \"" + argv[2] + L"\" " +
+                                   key + L" \"" + Wide(result.name) + L"\"";
+            std::unique_ptr<std::remove_pointer_t<HDESK>, decltype(&CloseDesktop)> desktop(
+                CreateDesktopW(id.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr), CloseDesktop);
+            if (!desktop) throw std::system_error(GetLastError(), std::system_category(), "CreateDesktop");
+
+            winrt::handle read, child;
+            std::jthread reader;
+            {
+                // Only this child may inherit the writer. Close it before releasing the launch lock.
+                std::lock_guard lock(launch);
+                if (stopped) return;
+                HANDLE input, output;
+                if (!CreatePipe(&input, &output, nullptr, 0)) throw std::system_error(GetLastError(), std::system_category(), "CreatePipe");
+                read.attach(input);
+                winrt::handle write{output};
+                if (!SetHandleInformation(write.get(), HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT)) {
+                    throw std::system_error(GetLastError(), std::system_category(), "SetHandleInformation");
+                }
+                // A reader startup failure must not leave a live child.
+                reader = std::jthread([&] {
+                    char buffer[4096];
+                    DWORD size = 0;
+                    while (ReadFile(read.get(), buffer, sizeof(buffer), &size, nullptr) && size) result.output.append(buffer, size);
+                });
+                STARTUPINFOW startup{sizeof(startup)};
+                startup.lpDesktop = id.data();
+                startup.dwFlags = STARTF_USESTDHANDLES;
+                startup.hStdOutput = startup.hStdError = write.get();
+                PROCESS_INFORMATION process{};
+                if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) {
+                    throw std::system_error(GetLastError(), std::system_category(), "CreateProcess");
+                }
+                child.attach(process.hProcess);
+                CloseHandle(process.hThread);
+            }
+
+            const DWORD wait = WaitForSingleObject(child.get(), 240000);
+            DWORD error = 0;
+            if (wait == WAIT_OBJECT_0) {
+                // Observe the exit and stop launches in one critical section, before joining the reader.
+                std::lock_guard lock(launch);
+                if (!GetExitCodeProcess(child.get(), &result.code)) error = GetLastError();
+                else if (result.code > 2) {  // Child returns only 0, 1 or 2. CRT abort exits with 3.
+                    stopped = true;
+                    result.status = Result::Crashed;
+                } else result.status = result.code ? Result::Failed : Result::Passed;
+            } else {
+                if (wait == WAIT_FAILED) error = GetLastError();
+                TerminateProcess(child.get(), 3);
+                WaitForSingleObject(child.get(), INFINITE);
+                result.status = Result::TimedOut;
+            }
+            RegDeleteTreeW(HKEY_CURRENT_USER, key.c_str());
+            if (error) throw std::system_error(error, std::system_category(), "Waiting for scenario");
+        } catch (const std::exception& error) {
+            result.status = Result::Failed;
+            result.output += std::string("    ") + error.what() + "\n";
+        }
+    };
+
+    // Work back from the display cases. Only indices move; results stay in catalog order.
+    auto worker = [&] {
+        for (;;) {
+            size_t index;
+            {
+                std::lock_guard lock(launch);
+                if (stopped || jobs.empty()) return;
+                index = jobs.back();
+                jobs.pop_back();
+            }
+            run(index);
+        }
+    };
+    {
+        const size_t slots = std::min<size_t>(6, jobs.size());
+        std::vector<std::jthread> workers;
+        try {
+            for (size_t i = 1; i < slots; ++i) workers.emplace_back(worker);
+        } catch (const std::exception& error) {
+            fprintf(stderr, "Running with fewer workers: %s\n", error.what());
+        }
+        worker();
+    }  // Join all workers before either timing scenario.
+    for (size_t index : alone) {
+        if (stopped) break;
+        run(index);
+    }
+
+    int passed = 0, failed = 0, checks = 0;
+    for (Result& result : results) {
+        if (result.status == Result::Skipped) continue;
+        auto& output = result.output;
         if (const size_t at = output.rfind("CHECKS "); at != output.npos) {
             checks += atoi(output.c_str() + at + 7);
             output.resize(at);
         }
-        code ? failed++ : passed++;
-        if (!code) printf("PASS %s\n", scenario.name.c_str());
-        else if (!ended) printf("FAIL %s: it never ended\n", scenario.name.c_str());
-        else if (code >= 0xC0000000) printf("FAIL %s: crashed (0x%08lX)\n", scenario.name.c_str(), code);
-        else printf("FAIL %s\n", scenario.name.c_str());
+        const char* name = result.name.c_str();
+        result.status == Result::Passed ? passed++ : failed++;
+        if (result.status == Result::Passed) printf("PASS %s\n", name);
+        else if (result.status == Result::TimedOut) printf("FAIL %s: it never ended\n", name);
+        else if (result.status == Result::Crashed) printf("FAIL %s: crashed (0x%08lX)\n", name, result.code);
+        else printf("FAIL %s\n", name);
         printf("%s", output.c_str());
-        if (code >= 0xC0000000) break;
+        if (!output.empty() && output.back() != '\n') printf("\n");
     }
-    CloseDesktop(desktop);
     printf("RESULT %d passed, %d failed; %d assertions\n", passed, failed, checks);
     return failed ? 1 : 0;
 }
