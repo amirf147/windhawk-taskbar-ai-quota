@@ -12,6 +12,7 @@
 // whatever DPI the layout is for. Renders every flow per language and DPI, with the states that
 // change text (render-signin-<tag>-<dpi>.png); OBSERVE lines report the measures.
 // Usage: signin-probe.exe <render directory>
+#include "../../crash-guard.hpp"
 #include "check.inc"
 #include <commctrl.h>
 
@@ -603,6 +604,7 @@ static void RunSignInProbe(const std::wstring& directory) {
 }
 
 int wmain(int argc, wchar_t** argv) {
+    SuppressCrashDialogs();
     if (argc != 2) {
         std::cerr << "Usage: signin-probe.exe <render directory>\n";
         return 2;

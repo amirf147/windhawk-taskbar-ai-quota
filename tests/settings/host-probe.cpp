@@ -23,6 +23,8 @@
 #include <string>
 #include <vector>
 
+#include "../crash-guard.hpp"
+
 using OpenFn = BOOL (*)(BOOL, HDESK);
 using WindowFn = HWND (*)();
 using CountFn = int (*)(int);
@@ -325,6 +327,7 @@ static int RunTooltipInteractive(const std::wstring& logPath) {
 }
 
 int wmain(int argc, wchar_t** argv) {
+    SuppressCrashDialogs();
     bool interactive = argc == 5 && std::wstring(argv[2]) == L"--tooltip-interactive" &&
                        std::wstring(argv[3]) == L"--log";
     if (argc != 2 && !interactive) {

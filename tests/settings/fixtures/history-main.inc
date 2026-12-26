@@ -1,6 +1,7 @@
 // The usage history window's target: its view, formats, chart, controller (live refresh, Enable
 // recording and the operations included) and frame builders, the tooltip's promises in its
 // formats, and offscreen renders.
+#include "../../crash-guard.hpp"
 #include "support.inc"
 #include "history-view.inc"
 #include "history-controller.inc"
@@ -18,6 +19,7 @@
 #include "history-render.inc"
 
 int main(int argc, char** argv) {
+    SuppressCrashDialogs();
     bool render = argc == 3 && std::string(argv[1]) == "--render-dir";
     if (argc != 1 && !render) {
         std::cerr << "Usage: history.exe [--render-dir DIRECTORY]\n";

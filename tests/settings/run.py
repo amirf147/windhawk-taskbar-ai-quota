@@ -27,6 +27,7 @@ def hashes():
     paths = sorted(p for p in HERE.iterdir() if p.is_file() and p.suffix in {".py", ".hpp", ".cpp"})
     paths += sorted((HERE / "fixtures").glob("*.inc"))
     paths += sorted((HERE / "fixtures" / "status").glob("*.json"))
+    paths.append(HERE / "../crash-guard.hpp")
     return {p.relative_to(HERE).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 
 

@@ -1,6 +1,8 @@
+#include "../../crash-guard.hpp"
 #include "support.inc"
 
 int main(int argc, char**) {
+    SuppressCrashDialogs();
     if (argc != 1) {
         std::cerr << "Usage: history.exe\n";
         return 2;

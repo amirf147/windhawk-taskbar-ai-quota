@@ -24,6 +24,7 @@ SUMMARY_PHASES = ("model", "journal")
 def hashes():
     paths = sorted(p for p in HERE.iterdir() if p.is_file() and p.suffix in {".py", ".hpp"})
     paths += sorted((HERE / "fixtures").glob("*.inc"))
+    paths.append(HERE / "../crash-guard.hpp")
     return {p.relative_to(HERE).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 
 

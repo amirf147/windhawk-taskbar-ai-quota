@@ -1,6 +1,8 @@
+#include "../../crash-guard.hpp"
 #include "journal-support.inc"
 
 int main(int argc, char**) {
+    SuppressCrashDialogs();
     if (argc != 1) {
         std::cerr << "Usage: journal.exe (synthetic journal files under journal-files\\ of the working folder)\n";
         return 2;

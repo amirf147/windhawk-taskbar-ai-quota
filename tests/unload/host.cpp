@@ -3,7 +3,6 @@
 // Usage: host.exe WORK-FOLDER DLL [NAME-PART...]
 #include <winsock2.h>
 #include <windows.h>
-#include <werapi.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -12,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "../crash-guard.hpp"
 #include "local-server.hpp"
 #include "taskbar.hpp"
 
@@ -521,19 +521,8 @@ static int Child(const std::wstring& key, const std::string& name) {
 }
 
 int wmain(int argc, wchar_t** argv) {
+    SuppressCrashDialogs();
     setvbuf(stdout, nullptr, _IONBF, 0);
-    // The hidden desktop doesn't contain crash/JIT dialogs. Fail this process with the original
-    // exception code so the runner reports the crash without prompting on the user's desktop.
-    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-    const auto wer = reinterpret_cast<decltype(&WerSetFlags)>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "WerSetFlags"));
-    const auto onAbort = reinterpret_cast<decltype(&_set_abort_behavior)>(
-        GetProcAddress(GetModuleHandleW(L"ucrtbase.dll"), "_set_abort_behavior"));
-    if (wer) wer(WER_FAULT_REPORTING_NO_UI);
-    if (onAbort) onAbort(0, _CALL_REPORTFAULT);
-    SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* fault) WINAPI -> LONG {
-        TerminateProcess(GetCurrentProcess(), fault->ExceptionRecord->ExceptionCode);
-        return EXCEPTION_EXECUTE_HANDLER;
-    });
     if (argc == 6 && std::wstring_view(argv[1]) == L"--scenario") {
         g_work = argv[2];
         g_dll = argv[3];

@@ -1,3 +1,4 @@
+#include "../../crash-guard.hpp"
 #include "support.inc"
 #include "i18n.inc"
 #include "meter.inc"
@@ -23,6 +24,7 @@
 #include "render-controls.inc"
 
 int main(int argc, char** argv) {
+    SuppressCrashDialogs();
     bool render = argc == 3 && std::string(argv[1]) == "--render-dir";
     if (argc != 1 && !render) {
         std::cerr << "Usage: settings.exe [--render-dir DIRECTORY]\n";

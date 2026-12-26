@@ -1,9 +1,11 @@
 // The provider status target: the status pages' parser against captured pages and variants of
 // them, and the read rules (fetch/status-feeds.h).
+#include "../../crash-guard.hpp"
 #include "check.inc"
 #include "status.inc"
 
 int main(int argc, char** argv) {
+    SuppressCrashDialogs();
     if (argc != 2) {
         std::cerr << "Usage: status.exe SAMPLES_DIRECTORY\n";
         return 2;

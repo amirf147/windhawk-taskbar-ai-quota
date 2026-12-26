@@ -10,6 +10,8 @@
 // Interactive (--interactive [--log PATH], popup-interactive.inc): on the user's desktop with real
 // input, one step at a time; F9 ends a step, F8 skips it, F10 sends the host's activate message.
 
+#include "../../crash-guard.hpp"
+
 static constexpr PCWSTR kPopupProbeClass = L"AiQuotaPopupProbe";
 static constexpr PCWSTR kPopupProbeViewportClass = L"AiQuotaPopupProbeView";
 static constexpr PCWSTR kProbePopupClass = L"AiQuotaPopupProbePopup";
@@ -664,6 +666,7 @@ static DWORD WINAPI ProbeThread(LPVOID desktop) {
 }
 
 int wmain(int argc, wchar_t** argv) {
+    SuppressCrashDialogs();
     std::wstring logPath;
     for (int i = 1; i < argc; i++) {
         if (wcscmp(argv[i], L"--interactive") == 0) {
