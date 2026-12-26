@@ -1,5 +1,5 @@
 """Small fail-closed checks for the maintained extraction/runner boundary."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -13,7 +13,7 @@ import run
 
 
 class ToolingTests(unittest.TestCase):
-    def invoke_runner(self, arguments=(), exit_codes=None):
+    def invoke_runner(self, arguments=(), exit_codes=None, *, output_dir=r"C:\out"):
         """Exercise real orchestration with no filesystem writes or child execution."""
         exit_codes = exit_codes or {}
 
@@ -23,9 +23,9 @@ class ToolingTests(unittest.TestCase):
                     "exit_code": code, "ok": code == 0}, "no summary\n"
 
         output = io.StringIO()
-        with (patch.object(sys, "argv", ["run.py", *arguments]),
-              patch.object(Path, "mkdir"),
-              patch.object(run.tempfile, "mkdtemp", return_value=str(Path.cwd())),
+        with (patch.object(sys, "argv", ["run.py", "--output", output_dir, *arguments]),
+              patch.object(Path, "mkdir") as mkdir,
+              patch.object(run.tempfile, "mkdtemp", return_value=str(Path.cwd())) as mkdtemp,
               patch.object(Path, "read_bytes", return_value=b"settled source"),
               patch.object(Path, "read_text", return_value="{}"),
               patch.object(Path, "write_text") as saved,
@@ -34,8 +34,25 @@ class ToolingTests(unittest.TestCase):
               patch.object(run, "observations", return_value={"passed": 1}) as parser,
               patch.object(run.subprocess, "run", side_effect=AssertionError("Child execution forbidden in tooling tests")),
               redirect_stdout(output)):
-            code = run.main()
+            try:
+                code = run.main()
+            except SystemExit:
+                mkdir.assert_not_called()
+                mkdtemp.assert_not_called()
+                phases.assert_not_called()
+                raise
         return code, json.loads(saved.call_args.args[0]), phases.call_args_list, parser.call_args_list
+
+    def test_resolved_output_length_limit(self):
+        # A 93-character working directory plus the separator leaves one character.
+        cwd = Path("C:/".ljust(93, "x"))
+        with patch.object(Path, "resolve", lambda path: cwd / path):
+            code, *_ = self.invoke_runner(output_dir="a")
+            self.assertEqual(code, 0)
+            with redirect_stderr(io.StringIO()) as errors, self.assertRaises(SystemExit) as error:
+                self.invoke_runner(output_dir="ab")
+            self.assertEqual(error.exception.code, 2)
+            self.assertIn("--output is 96", errors.getvalue())
 
     def test_default_phases_in_order_with_one_evidence_parse_per_test(self):
         code, results, calls, parsed = self.invoke_runner()

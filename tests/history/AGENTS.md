@@ -30,6 +30,9 @@ Options: `--source PATH` (default: the repo-root generated file), `--compiler PA
 paths resolve against the caller's cwd. No environment variables or session scratch files are
 needed. `check-mod.ps1` remains the separate fast whole-mod metadata/syntax check.
 
+Keep the resolved `--output` path to 95 characters or fewer. The journal tests add about 160
+characters below it on this PC; that depth varies with the Windows user ID.
+
 With the default source, a `freshness` phase runs `pwsh generate-mod.ps1 -Check` before
 extraction and fails the run if the file is stale relative to `src/`; it never regenerates.
 Other `--source` paths skip it.

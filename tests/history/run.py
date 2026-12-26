@@ -74,6 +74,9 @@ def main():
         parser.error("Windows is required")
     source, compiler = args.source.resolve(), args.compiler.resolve()
     parent = args.output.resolve()
+    # The journal tests add about 160 characters below it, and Windows paths end at 259.
+    if len(str(parent)) > 95:
+        parser.error(f"--output is {len(str(parent))} characters long; the journal tests need 95 or fewer")
     parent.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix=datetime.now(timezone.utc).strftime("run-%Y%m%dT%H%M%SZ-"), dir=parent))
     print(f"Output: {root}", flush=True)
