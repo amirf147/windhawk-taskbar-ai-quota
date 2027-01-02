@@ -1,6 +1,6 @@
 # Antigravity Multi-Account Tracking: Research Spikes & Development Plan
 
-- **Status:** Phase 1 research complete (Spikes 1 through 4 complete; ready for Phase 1 implementation plan)
+- **Status:** Phase 1 implemented (version `2.31.0`; automated verification complete, live two-account Explorer smoke test pending workstation access)
 - **Base revision:** `upstream/master` `8632a68` (mod version `2.30.0`)
 - **Working branch:** `feat/antigravity-multi-account` (fork `origin`)
 
@@ -225,3 +225,22 @@ When starting Phase 1 implementation on `feat/antigravity-multi-account`:
    - **Slice 3 (Taskbar, Flyout, Settings UX & i18n):** `AntigravityNotActive` quiet state, presentation-time window expiry, `FormatUpdated` date support, Settings > Accounts `Bind` / `Rebind` / `Unbind` UI + `Google account` status row, all 7 `src/i18n/lang-*.h` catalogs + `docs/` updates.
    - **Slice 4 (Generation & Verification):** `pwsh generate-mod.ps1`, `pwsh check-mod.ps1 -Link`, `python tests/i18n/check.py`, `python tests/history/run.py`, `python tests/settings/run.py`, `python tests/unload/run.py`, and baseline `pwsh storage-audit.ps1 snapshot` before live `explorer.exe` testing.
 3. Never commit local user paths, personal email addresses, raw account payloads, or tokens to the repository, and never push to `upstream` (always target `origin`). Local `.git/hooks/pre-commit` and `.git/hooks/pre-push` enforce both rules automatically.
+
+## Phase 1 Implementation Summary
+
+Implemented on `feat/antigravity-multi-account` in four verified vertical slices (mod version `2.31.0`):
+
+1. **Core model and binding storage:** added `AccountConfig::{boundAccountHash, boundAccountHint}`, `AntigravityActiveSession`, `NormalizeAntigravityEmail`, `MaskAntigravityEmail`, `IsValidAntigravityAccountHash`, `IsQuietAccountState`, `WindowUsageResetPassed`, CNG `AntigravityAccountHash`, per-user DPAPI `antigravityBindings_<SID>` storage, `NormalizeSettings` validation/deduplication, `PublishSettings` and `EditAccountCommand` binding-invalidation barriers, and `storage-audit.ps1` DPAPI-safe diffing.
+2. **Multi-server polling and history boundaries:** replaced single-endpoint `g_antigravityCachedInfo` with `g_antigravityCachedServers`, PID-matched `hub_<port>.json` port priority, `appDataDir`-grouped 3-tier `PollAntigravityRound()`, switch-time `GetUserStatus` bracket check, warmup downgrade guard, lazy once-per-round `FetchThreadProc` dispatch via pure `ApplyAntigravityRoundSnapshot`, deduplicated active-to-inactive `failed = 1` history boundary markers, admitted-ID return from `AppendHistory`, on-demand session probe signaling, and two-server mid-round unload testing.
+3. **Taskbar, flyout, Settings UX, and localization:** suppressed `!` warning markers for quiet `AntigravityNotActive`, applied `WindowUsageResetPassed` presentation-time expiration in taskbar meters and details flyout, upgraded `FormatUpdated` via `FormatReadingTime`, added Settings > Accounts `Bind` / `Bind to current` / `Rebind` / `Unbind` controls, `Google account` status row, `SettingsTaskDialog` multi-session command-link picker, all 7 language catalogs (871 keys total), and layout audits across all 9 locales.
+4. **Documentation and release prep:** bumped `@version` to `2.31.0`, updated `WindhawkModReadme`, `README.md`, and `docs/{accounts,settings,taskbar,usage-history}.md`, and verified all automated test suites.
+
+### Deferred Workstation Verification
+
+Because implementation ran while working remotely without interactive Antigravity account sign-in/out access, run these final integration steps on the workstation with Explorer:
+
+1. Run `pwsh storage-audit.ps1 snapshot` before installing.
+2. Install via Administrator PowerShell (`pwsh install-windhawk.ps1`) and reload the mod in Windhawk.
+3. Verify single-account backward compatibility (existing unbound entry continues polling).
+4. Add a second Antigravity entry, bind Account A, switch Google accounts in Antigravity, bind Account B, switch back and forth, and verify quiet stale grey state, flyout muted note, expired 5h hiding, and separate Usage History timelines with clean breaks.
+5. Run `pwsh storage-audit.ps1 compare -Baseline <snapshot.json> -Edited antigravityBindings` to confirm no unintended storage mutations.

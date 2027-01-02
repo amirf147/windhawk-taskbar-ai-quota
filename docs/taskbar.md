@@ -44,7 +44,10 @@ the other tile styles are listed in the [settings reference](settings.md). Bars 
 quota keys and percentage text, and use configurable green/yellow/orange/red thresholds with an
 optional colorblind or custom palette. Optional pace ticks compare quota usage with elapsed time
 in each reset window, or with the elapsed share of its [work days](#work-days). Stale errors can
-mark the identity with `!` and the details flyout with a warning icon.
+mark the identity with `!` and the details flyout with a warning icon. When a bound Antigravity
+entry is inactive because a different Google account is currently signed in, it stays quiet: its
+last readings remain visible in stale grey without `!` or a warning icon, and any quota whose
+reset time has passed hides automatically rather than showing numbers from a prior window.
 
 With **Identity position** hidden on stacked or vertical bars, an account shows its bars alone,
 without the `!`. An account with no reading yet has no bars: once a poll fails or it needs a
@@ -81,7 +84,9 @@ and per-surface limits (such as Sonnet and Opus weeklies), Antigravity's other r
 OpenAI's free rate-limit resets with the next one's expiry and Anthropic's by kind (five-hour,
 Fable, weekly, full), each kind with its own next expiry, the Claude plan (Pro, Max, Ultra, Team,
 ...), and "Not yet started" for a Claude window that hasn't begun; past the screen's height its
-quota list scrolls.
+quota list scrolls. An inactive bound Antigravity account shows a muted note ("Another Antigravity
+account is active") instead of a red error line, omits quotas whose reset time has already passed,
+and includes the weekday or short date in its `Updated` footer when stale past 24 hours.
 
 A quota with recorded usage shows a chart across its window in place of its bar. Rest the pointer
 on a weekly or monthly quota's row and its chart zooms to 24 hours each side of now, until the

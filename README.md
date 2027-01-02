@@ -30,7 +30,7 @@ Install **Taskbar AI Usage Quota** from the Windhawk catalog. Click the **AI +**
 - **Anthropic** and **OpenAI**: approve in a browser on this PC; the mod catches the redirect on `localhost` (Anthropic also offers a code to paste).
 - **GitHub Copilot**: enter the code the window shows at `github.com/login/device`.
 - **OpenCode Go**: paste an API key from the OpenCode console.
-- **Google Antigravity**: no sign-in; keep the signed-in Antigravity app or CLI running.
+- **Google Antigravity**: no separate sign-in; keep the signed-in Antigravity app or CLI running. A single entry tracks whichever Google account is signed in; when adding multiple Antigravity entries, bind each one to a separate Google account in **Settings > Accounts**.
 
 The mod refreshes its sign-ins itself, so the bars keep working without re-running any CLI. Sign-in details, signing out and removing accounts: [accounts and sign-in](docs/accounts.md).
 
@@ -76,7 +76,7 @@ The mod runs its own sign-ins and stores tokens and keys encrypted with Windows 
 - Left side and Right of Start are experimental. They share the taskbar's spacing only with mods that add to it the same way (such as Taskbar System Info); Start Button Position and Taskbar Styler rules on the app list's margin conflict with them. A conflicting mod the bars don't detect can leave the taskbar's spacing wrong after the bars move or the mod is disabled, until that mod rewrites it or Explorer restarts. With Taskbar jump list on cursor pos and the bars on the Left side, a taskbar button's right-click menu can open the bars' width to the right of the cursor, depending on which mod loaded last.
 - A display chosen in **Settings > Behavior > Show on** follows the monitor, even when Windows renumbers it. Without its taskbar the bars move to the primary display after a short wait, then move back when it returns. Choices from before 2.30.0 still follow the number until you select a display again. [Display numbering and limitations](docs/settings.md#behavior)
 - Anthropic/OpenAI/GitHub Copilot require one browser sign-in per configured account, and OpenCode Go one pasted API key.
-- Antigravity requires a signed-in app or CLI session to remain running; older IDE builds may also require an open workspace.
+- Antigravity requires a signed-in app or CLI session to remain running; older IDE builds may also require an open workspace. Bound inactive Antigravity entries show their last known non-expired quotas in stale grey until their Google account is signed in again (or runs concurrently in another local profile).
 - Antigravity servers without pooled-quota support show only their current limiting quota; weekly stays unavailable and pace ticks are disabled.
 - OpenAI sign-in needs `localhost:1455` (or `1457`) free for the browser redirect.
 - Anthropic and OpenAI sessions refresh automatically, and GitHub Copilot sessions do when GitHub issues expiring tokens; sign in again if a stored session is missing, invalid, or revoked. The mod never refreshes an OpenCode Go key: after deleting or replacing it in the console, sign in again with the new one.

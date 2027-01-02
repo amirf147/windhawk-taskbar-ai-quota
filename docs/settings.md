@@ -33,7 +33,7 @@ window wide enough) and a percentage, used or left as the bar mode says, in the 
   until its window resets; without one the card shows a dash. A hidden account that isn't polled
   keeps the reading it had when it was hidden, until then, a sign-out or new sign-in, or an
   Explorer restart.
-- An account that needs a sign-in shows its **Sign in** button there instead.
+- An account that needs a sign-in shows its **Sign in** button there instead; an unbound Antigravity entry when two or more Antigravity entries are configured shows its **Bind** button there instead.
 
 Expand a card for:
 
@@ -49,8 +49,9 @@ Expand a card for:
   or label (the full label on bars; on tiles up to 4 characters of short text, else the label
   without spaces)
 - record history for this account
+- Google account (Antigravity): shows whether the entry is bound and active (`Active (hint)`), bound to an inactive Google account (`Bound (hint)`), not bound (`Not bound`), or following any local session (`Any signed-in account`)
 - **Open dashboard**, **Sign in again**, and **Sign out** (Anthropic, OpenAI, GitHub Copilot,
-  OpenCode Go), and **Remove account**
+  OpenCode Go); **Bind to current**, **Rebind**, and **Unbind** (Google Antigravity); and **Remove account**
 
 ## Layout
 

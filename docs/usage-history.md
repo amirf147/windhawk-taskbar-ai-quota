@@ -115,11 +115,15 @@ journal and the CSV. The viewer and the charts place each in the calendar month 
 taken in, readings from before 2.21.0 included, so a month's start is a reset on that line, as
 with other quotas. A poll that runs across a month's end records no extra usage.
 
-History follows the **configured account entry**, not a verified provider login. Renaming keeps
-its history. Use a new entry for a different provider or login, including an Antigravity login
-changed in its app. Removing an entry retains anonymous history until expiry, Clear, or
-**Delete history...** on its page in the viewer, unless you check **Also delete its usage
-history** when removing it; re-adding it starts fresh.
+History follows the **configured account entry**. Renaming keeps its history. Bound Antigravity
+entries record only readings matching their bound Google account: when you switch away to another
+Google account, the mod writes a single failed boundary sample (once per active-to-inactive
+transition in the current session) so charts break cleanly across switches without writing idle
+error samples every minute, and preserves the pre-switch burn-up curve while stale. For cloud
+providers or an unbound Antigravity entry, use a new entry for a different login. Removing an
+entry retains anonymous history until expiry, Clear, or **Delete history...** on its page in the
+viewer, unless you check **Also delete its usage history** when removing it; re-adding it starts
+fresh.
 Duplicate entries for the same login remain separate lines. Antigravity graphs track the
 displayed limiting pools, which can change; they are not cumulative consumption meters.
 
@@ -137,8 +141,9 @@ removes the mod it deletes the mod's storage, history included, as far as it can
 may stay); use Clear first to be sure. Local and catalog mod IDs use separate histories.
 
 The recording choice is stored per user in the mod's Windhawk storage as `recordHistory_<SID>`
-(missing means on, `0` means off), and so is the interface language, as `language_<SID>`
-(`auto`: Automatic); another Windows user's choice cannot change yours. Other settings, including
+(missing means on, `0` means off), the interface language as `language_<SID>` (`auto`: Automatic),
+and Antigravity account bindings as `antigravityBindings_<SID>` (DPAPI-encrypted per current
+user); another Windows user's choices cannot change yours. Other settings, including
 per-account selection and retention, follow Windhawk's existing machine-shared configuration.
 Opening an empty viewer does not create files.
 

@@ -9,7 +9,7 @@
 // @description:pt-BR Mostra barras configuráveis das cotas de assinaturas de agentes de IA e LLMs da Anthropic, OpenAI, Google Antigravity, GitHub Copilot e OpenCode Go na barra de tarefas do Windows 11
 // @description:ru-RU Показывает настраиваемые полосы квот подписок на ИИ-агентов и LLM от Anthropic, OpenAI, Google Antigravity, GitHub Copilot и OpenCode Go на панели задач Windows 11
 // @description:zh-CN 在 Windows 11 任务栏上以可配置的条形显示 Anthropic、OpenAI、Google Antigravity、GitHub Copilot 和 OpenCode Go 的 AI 智能体/LLM 订阅配额
-// @version         2.30.0
+// @version         2.31.0
 // @author          Cleroth
 // @github          https://github.com/Cleroth
 // @include         explorer.exe
@@ -62,8 +62,10 @@ Click the **AI +** taskbar tile (later: right-click a quota column, **Settings**
 **Add account**, then name it (or keep its default label) and press Enter: its sign-in window
 opens. Anthropic and OpenAI use browser sign-in, GitHub Copilot a code you enter on github.com
 and OpenCode Go an API key you paste from its console, with tokens and keys encrypted locally
-with Windows DPAPI. Antigravity uses its
-signed-in local app or CLI session, which must remain running.
+with Windows DPAPI. A single Antigravity entry uses the signed-in local app or CLI session
+automatically; when tracking multiple Antigravity accounts, bind each entry to a separate Google
+account in **Settings > Accounts** (bindings are stored per Windows user with DPAPI). Keep a
+signed-in app or CLI running.
 
 Every host the mod contacts, what each request sends and which setting stops it:
 [Network access](https://github.com/Cleroth/windhawk-taskbar-ai-quota/blob/master/docs/accounts.md#network-access).
@@ -110,7 +112,8 @@ Percentages, USD, and credits use separate axes. Connected samples use lines onl
 isolated readings visible.
 Percentages from different accounts or overlapping windows are not added together.
 
-History follows the configured entry: use a new entry for a different login. Data stays in the
+History follows the configured entry: use a new entry for a different login (bound Antigravity
+entries record only their bound Google account and keep separate timelines across switches). Data stays in the
 mod's Windhawk storage, in a folder named after your Windows account's SID, without tokens or
 labels. It is not encrypted, and Windhawk's storage folder lets other users of the PC read it.
 Windhawk deletes the mod's storage, as far as it can, when it removes the mod. Kept forever, it

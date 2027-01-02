@@ -28,9 +28,10 @@ to `<target>.cpp` with a `.manifest.json`.
   categories per language, every fallback case, reordered links, argument kinds, list patterns,
   the registry, Automatic matching, the pseudo-locale, lookup with and without context.
 - `meter.inc`, `logos.inc`: the meter model (usage colors, also as text; bars, tiles, account
-  state, headline countdown, identity, sparklines and their history requests, projections, matrix
-  cells), `core/model.h`'s account helpers (poll intervals, rate limit waits, staleness, the usage
-  summary) and logo paths.
+  state, quiet inactive Antigravity state and stale window expiration, headline countdown,
+  identity, sparklines and their history requests, projections, matrix cells), `core/model.h`'s
+  account helpers (poll intervals, rate limit waits, staleness, the usage summary, Antigravity
+  email normalization/masking and `ApplyAntigravityRoundSnapshot`) and logo paths.
 - `work-days.inc`: work days on synthetic calendars (`taskbar/work-clock.h`): a window's days off
   by local date (time zones, 23- and 25-hour days, a skipped or repeated midnight), its working
   time, and what they change in the meter model: pace marks, the projection's rate, lookback and
@@ -49,9 +50,10 @@ to `<target>.cpp` with a `.manifest.json`.
   fields (Keep history and Hidden accounts with their custom numbers), the Behavior (the work
   days' switch and days among its cards) and History pages.
 - `accounts.inc`: account edits and actions against `TestStore` (labels, drafts, removal with its
-  sign-in and history deletion, Add account, sign-in after naming, visibility, moves) and the
-  Accounts page (cards, each card's usage with its meter and tooltip, hidden accounts' states, the
-  header's note, expanded rows, empty state, drag and reorder).
+  sign-in and history deletion, Add account, sign-in after naming, Antigravity bind/rebind/unbind
+  and duplicate binding rejection, visibility, moves) and the Accounts page (cards, each card's
+  usage with its meter and tooltip, Antigravity binding states and probing, hidden accounts'
+  states, the header's note, expanded rows, empty state, drag and reorder).
 - `layout.inc`: sliders, Layout fields and reset group, the preview strip model
   (`settings/preview.h`: every tile style, identity form and position, pace marks, sparklines,
   the mock taskbar and every Position), the Layout page per tile style.
