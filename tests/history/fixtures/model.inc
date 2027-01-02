@@ -595,3 +595,18 @@
         CHECK(accounts.size() == 2);
         for (const auto& account : accounts) CHECK(account.rows.empty());
     });
+
+    Run("Antigravity inactive boundary excludes offline span from coverageMs and nearLimitMs", [] {
+        auto state = Model({3});
+        state.to = baseTime + 10 * 60000;
+        // Active at 95% for 1 minute (minutes 1..2), inactive boundary at minute 3, resumed at 95% at minutes 7..8.
+        AddRow(state, 0, baseTime + 1 * 60000, {{1, 95}});
+        AddRow(state, 0, baseTime + 2 * 60000, {{1, 95}});
+        auto& boundary = AddRow(state, 0, baseTime + 3 * 60000, {});
+        boundary.failed = 1;
+        AddRow(state, 0, baseTime + 7 * 60000, {{1, 95}});
+        AddRow(state, 0, baseTime + 8 * 60000, {{1, 95}});
+        auto stats = HistoryAnalyzeRows(state.snapshot.samples, state.accounts[0].rows, 1,
+                                        state.from, state.to, 90, Never);
+        CHECK(stats.validSamples == 4 && stats.coverageMs == 2 * 60000 && stats.nearLimitMs == 2 * 60000);
+    });

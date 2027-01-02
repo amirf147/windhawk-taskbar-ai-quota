@@ -209,8 +209,18 @@
             outage.checksum = HistoryChecksum(outage);
             HistorySample repeat = outage;
             repeat.timeMs = now + kMinute;
-            Append({outage, repeat});
+            auto admitted = AppendHistory({outage, repeat}, g_historyEpoch.load(), g_historySettingsGeneration.load());
             CHECK(g_historySummary.records == 5 && Same(Cached(), {outage}));
+            CHECK((admitted == std::vector<uint64_t>{7}));
+            // Subsequent deduplicated failed marker admits nothing; a mixed batch reports only the admitted account.
+            HistorySample repeat2 = outage;
+            repeat2.timeMs = now + 2 * kMinute;
+            CHECK(AppendHistory({repeat2}, g_historyEpoch.load(), g_historySettingsGeneration.load()).empty());
+            HistorySample repeat3 = outage;
+            repeat3.timeMs = now + 3 * kMinute;
+            HistorySample fresh8 = Reading(8, now + 3 * kMinute, 42, 3, kMinute, 6);
+            auto mixed = AppendHistory({repeat3, fresh8}, g_historyEpoch.load(), g_historySettingsGeneration.load());
+            CHECK((mixed == std::vector<uint64_t>{8}) && g_historySummary.records == 6);
             CheckMemory();
         });
 

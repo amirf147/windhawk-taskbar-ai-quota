@@ -230,4 +230,55 @@
             CHECK(!thin(run(7, now - 2 * hour, 121), now));
             CHECK(!thin({}, now));
         });
+        Run("thinning/two alternating Antigravity accounts with switch boundary markers preserve breaks and converge", [&] {
+            // Account 7 active minutes 0..14 (failed boundary at 15), then 30..44 (failed boundary at 45);
+            // Account 8 active minutes 15..29 (failed boundary at 30), then 45..59.
+            std::deque<HistorySample> samples;
+            auto makeSample = [&](uint64_t account, size_t m, bool failed) {
+                HistorySample sample{};
+                sample.accountId = account; sample.provider = 3; sample.session = 1;
+                sample.timeMs = start + m * minute; sample.intervalMs = minute;
+                sample.failed = failed ? 1 : 0;
+                if (!failed) {
+                    sample.meters[0] = {40, start + 5 * hour, 5 * hour};
+                    sample.meters[1] = {20, start + kHistoryWeekMs, kHistoryWeekMs};
+                }
+                sample.checksum = HistoryChecksum(sample);
+                return sample;
+            };
+            for (size_t m = 0; m < 60; ++m) {
+                if (m < 15 || (m >= 30 && m < 45)) {
+                    samples.push_back(makeSample(7, m, false));
+                    if (m == 30) samples.push_back(makeSample(8, m, true));
+                } else {
+                    if (m == 15 || m == 45) samples.push_back(makeSample(7, m, true));
+                    samples.push_back(makeSample(8, m, false));
+                }
+            }
+            auto thinned = thin(samples, now);
+            CHECK(thinned);
+            CHECK(checksummed(*thinned));
+            // Pass 1 keeps boundary markers and neighbors; readings beside the 15-minute polling gap
+            // keep their 1-minute interval, reaching 2 minutes to the next widened reading.
+            CHECK(minutes(*thinned, 7, start) == (std::vector<ULONGLONG>{0, 10, 14, 15, 30, 32, 42, 44, 45}));
+            CHECK(minutes(*thinned, 8, start) == (std::vector<ULONGLONG>{15, 25, 29, 30, 45, 47, 57, 59}));
+            CHECK(at(*thinned, 7, start + 15 * minute).failed == 1);
+            CHECK(at(*thinned, 7, start + 45 * minute).failed == 1);
+            CHECK(at(*thinned, 8, start + 30 * minute).failed == 1);
+            // Pass 2 absorbs the 2-minute bridge once the following 10-minute reading is widened,
+            // preserving every break and every connected segment, and reaches a fixed point.
+            auto settled = thin(*thinned, now);
+            CHECK(settled);
+            CHECK(checksummed(*settled));
+            CHECK(minutes(*settled, 7, start) == (std::vector<ULONGLONG>{0, 10, 14, 15, 30, 42, 44, 45}));
+            CHECK(minutes(*settled, 8, start) == (std::vector<ULONGLONG>{15, 25, 29, 30, 45, 57, 59}));
+            CHECK((links(*settled, 7, 0) ==
+                   std::vector<HistoryBreak>{HistoryBreak::None, HistoryBreak::None, HistoryBreak::Unavailable,
+                                             HistoryBreak::Unavailable, HistoryBreak::None, HistoryBreak::None,
+                                             HistoryBreak::Unavailable}));
+            CHECK((links(*settled, 8, 0) ==
+                   std::vector<HistoryBreak>{HistoryBreak::None, HistoryBreak::None, HistoryBreak::Unavailable,
+                                             HistoryBreak::Unavailable, HistoryBreak::None, HistoryBreak::None}));
+            CHECK(!thin(*settled, now));
+        });
     }

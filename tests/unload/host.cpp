@@ -447,6 +447,7 @@ static std::vector<Scenario> Scenarios() {
         {"requests: an address nobody has", [] { StopDuringRequest(0, false, L"192.0.2.1"); }},
         {"requests: a local language server that never answers", [] { StopDuringRequest(Serve(Server::Silent), true, nullptr, L"antigravity"); }},
         {"requests: a local language server whose answer drips", [] { StopDuringRequest(Serve(Server::BodyDrip), true, nullptr, L"antigravity"); }},
+        {"requests: two local Antigravity servers mid-round", [] { StopDuringRequest(Serve(Server::BodyDrip), true, nullptr, L"antigravity-multi"); }},
         {"requests: 60 moments of requests that are answered", [] { StopAtRandomMoments(60); }, true},
         {"sign-in: asking for a code", StopDuringCodeRequest},
         {"sign-in: exchanging a code", StopDuringCodeExchange},

@@ -48,6 +48,23 @@ static void NotifySettingsWindowChanged(bool historyConsentChanged = false) {
     }
 }
 
+// Local Google Antigravity sessions published by FetchThreadProc for Settings > Accounts binding.
+// Leaf lock: copy in or out holding no other lock.
+static std::mutex g_antigravitySessionsMutex;
+static std::vector<AntigravityActiveSession> g_antigravityActiveSessions;
+static bool g_antigravityFoundServer = false;
+static bool g_antigravitySignedOut = false;
+static std::atomic<uint64_t> g_antigravityProbeRequestedGen{0};
+static std::atomic<uint64_t> g_antigravityProbeCompletedGen{0};
+
+// Asks the fetch thread to run an immediate loopback Antigravity probe without forcing cloud
+// accounts to poll early. Returns the generation token Settings waits for.
+[[maybe_unused]] static uint64_t RequestAntigravitySessionProbe() {
+    uint64_t gen = g_antigravityProbeRequestedGen.fetch_add(1, std::memory_order_acq_rel) + 1;
+    if (!g_unloading && g_refreshEvent) SetEvent(g_refreshEvent);
+    return gen;
+}
+
 static void QueueRefresh(uint64_t identityHash) {
     if (g_unloading) return;
 

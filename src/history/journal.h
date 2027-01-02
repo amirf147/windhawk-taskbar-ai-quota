@@ -825,16 +825,19 @@ static ULONGLONG MaintainHistory(bool create = false) {
 // Admits a poll round's samples by the journal's summary (never before the last record's time, one
 // failed marker per outage), all or none: they join the cache and the pending records, then are
 // written. Past the size cap (a number of days kept) the oldest records go in a rewrite that also
-// saves them; while an earlier failure waits for its retry they stay pending, in memory.
-static void AppendHistory(const std::vector<HistorySample>& samples, uint64_t epoch, ULONGLONG generation) {
-    if (samples.empty() || g_unloading) return;
+// saves them; while an earlier failure waits for its retry they stay pending, in memory. Returns
+// the deduplicated account IDs that had at least one sample admitted (empty when none admitted).
+static std::vector<uint64_t> AppendHistory(const std::vector<HistorySample>& samples, uint64_t epoch,
+                                           ULONGLONG generation) {
+    std::vector<uint64_t> admittedIds;
+    if (samples.empty() || g_unloading) return admittedIds;
     try {
         std::lock_guard lock(g_historyMutex);
         // This is the admission point. A later settings change doesn't retract samples
         // already admitted; Clear holds the same lock and invalidates pre-clear fetches.
-        if (epoch != g_historyEpoch.load() || generation != g_historySettingsGeneration.load()) return;
+        if (epoch != g_historyEpoch.load() || generation != g_historySettingsGeneration.load()) return admittedIds;
         LoadHistoryLocked(true);
-        if (!g_historyWritable || g_historyPath.empty()) return;
+        if (!g_historyWritable || g_historyPath.empty()) return admittedIds;
         ULONGLONG now = NowUnixMs();
         int retentionDays = g_historyRetentionDays.load();
         ULONGLONG cutoff = HistoryRetentionStart(retentionDays, now);
@@ -863,8 +866,14 @@ static void AppendHistory(const std::vector<HistorySample>& samples, uint64_t ep
             summary.Add(sample);
             admitted.push_back(sample);
         }
-        if (admitted.empty()) return;
+        if (admitted.empty()) return admittedIds;
         // Every allocation first: out of memory admits nothing.
+        admittedIds.reserve(admitted.size());
+        for (const auto& sample : admitted) {
+            if (std::find(admittedIds.begin(), admittedIds.end(), sample.accountId) == admittedIds.end()) {
+                admittedIds.push_back(sample.accountId);
+            }
+        }
         const bool retrying = !g_historyPending.empty();
         if (size_t needed = g_historyPending.size() + admitted.size(); needed > g_historyPending.capacity()) {
             g_historyPending.reserve(std::max(needed, 2 * g_historyPending.capacity()));
@@ -877,6 +886,7 @@ static void AppendHistory(const std::vector<HistorySample>& samples, uint64_t ep
             }
         } catch (...) {
             while (cached--) g_historySamples.pop_back();
+            admittedIds.clear();
             throw;
         }
         g_historyPending.insert(g_historyPending.end(), admitted.begin(), admitted.end());
@@ -894,11 +904,13 @@ static void AppendHistory(const std::vector<HistorySample>& samples, uint64_t ep
                        })) {
                 g_historyCapped = true;
             }
-            return;
+            return admittedIds;
         }
         if (!retrying || now >= g_historyWriteRetryMs) WriteHistoryPendingLocked(retrying);
+        return admittedIds;
     } catch (...) {
         Wh_Log(L"History append failed");
+        return {};
     }
 }
 

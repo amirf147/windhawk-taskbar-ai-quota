@@ -154,4 +154,28 @@
                   !HistoryCalendarMonth(reading(baseTime, true), 3) && !HistoryCalendarMonth(weekly, 1) &&
                   !HistoryCalendarMonth(copilot, 3));
         });
+        Run("continuity/Antigravity active-to-inactive boundary marker breaks short and hidden switches", [&] {
+            for (ULONGLONG interval : {60000ULL, 60 * 60000ULL}) {
+                HistorySample active{};
+                active.accountId = 10; active.provider = 3; active.timeMs = baseTime;
+                active.intervalMs = interval; active.session = 1;
+                active.meters[0] = {20, baseTime + 5 * hour, 5 * hour};
+                active.meters[1] = {30, baseTime + kHistoryWeekMs, kHistoryWeekMs};
+                HistorySample inactive = active;
+                inactive.timeMs += interval;
+                inactive.failed = 1;
+                inactive.meters = {};
+                HistorySample resumed = active;
+                resumed.timeMs += 2 * interval;
+                resumed.meters[0].value = 25;
+                resumed.meters[1].value = 35;
+                // Even within 2 * intervalMs (including 60m hidden polling), the boundary marker breaks both edges.
+                CHECK(HistoryConnection(active, inactive, 0) == HistoryBreak::Unavailable);
+                CHECK(HistoryConnection(inactive, resumed, 0) == HistoryBreak::Unavailable);
+                CHECK(HistoryConnection(active, inactive, 1) == HistoryBreak::Unavailable);
+                CHECK(HistoryConnection(inactive, resumed, 1) == HistoryBreak::Unavailable);
+                // Without the boundary marker, a <= 2*interval switch would falsely bridge as None.
+                CHECK(HistoryConnection(active, resumed, 1) == HistoryBreak::None);
+            }
+        });
     }

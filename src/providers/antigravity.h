@@ -1,19 +1,18 @@
-// Google Antigravity local language-server discovery and quota queries.
+// Google Antigravity local language-server discovery and multi-server quota queries.
 
-enum class AntigravityQuotaSource {
-    Summary,
-    UserStatus,
-};
-
-struct AntigravityServerInfo {
+struct AntigravityServerEndpoint {
+    DWORD pid = 0;  // 0 for synthetic/test-injected endpoints
     int port = 0;
     bool secure = true;
     std::wstring csrfToken;
+    std::wstring appDataDir;  // Normalized lowercase (default "antigravity")
+    AntigravityServerTier tier = AntigravityServerTier::DesktopLanguageServer;
     AntigravityQuotaSource quotaSource = AntigravityQuotaSource::Summary;
+    std::wstring lastEmailHash;  // Last observed accountHash on this endpoint
     ULONGLONG discoveredMs = 0;
 };
 
-static AntigravityServerInfo g_antigravityCachedInfo;
+static std::vector<AntigravityServerEndpoint> g_antigravityCachedServers;
 
 // Parse --flag value and --flag=value, including quoted values.
 static std::wstring ParseCmdLineFlag(const std::wstring& cmdLine, const std::wstring& flag) {
@@ -122,33 +121,57 @@ static std::vector<int> FindAntigravityListeningPorts(DWORD pid) {
     return ports;
 }
 
+struct AntigravityUserStatusIdentity {
+    bool hasUserStatus = false;
+    bool hasErrorMessage = false;
+    std::wstring email;  // Normalized email; empty when signed out
+};
+
 static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR csrfToken,
                                    DWORD timeoutMs);
 static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d,
                                          AccountError* error);
 static bool ParseAntigravityUserStatus(const std::string& body, AccountData* d,
                                        AccountError* error);
+static bool ParseAntigravityUserStatusIdentity(const std::string& body,
+                                               AntigravityUserStatusIdentity* out);
 
-// `foundServer`: one is running, whether it answered or its language server gave no endpoint or
-// token to ask it with.
-static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundServer = nullptr) {
-    *info = {};
-    if (foundServer) *foundServer = false;
-    if (g_unloading) return false;
+static bool AntigravityHasUsableQuota(const AccountData& d) {
+    return d.win5h.pct >= 0 || d.winWeek.pct >= 0 || d.fableWeek.pct >= 0 ||
+           d.antigravityThirdParty5h.pct >= 0 || d.antigravityThirdPartyWeek.pct >= 0;
+}
+
+static std::wstring NormalizeAntigravityAppDataDir(std::wstring_view raw) {
+    if (raw.empty()) return L"antigravity";
+    std::wstring out;
+    out.reserve(raw.size());
+    for (wchar_t c : raw) {
+        out.push_back(c >= L'A' && c <= L'Z' ? wchar_t(c - L'A' + L'a') : c);
+    }
+    return out;
+}
+
+// Refreshes g_antigravityCachedServers against current-session Antigravity processes: prunes
+// exited PIDs and probes newly seen PIDs, skipping Tier 2/3 discovery within an appDataDir that
+// already has a cached Tier 1 desktop language server. Preserves pid == 0 test endpoints when
+// process snapshots are unavailable.
+static void RefreshAntigravityServerCache(bool* foundUnresolvedServer = nullptr) {
+    if (foundUnresolvedServer) *foundUnresolvedServer = false;
+    if (g_unloading) return;
 
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE) return false;
+    if (snap == INVALID_HANDLE_VALUE) return;
 
     struct Candidate {
-        DWORD pid;
+        DWORD pid = 0;
         std::wstring mainCsrfToken;
         std::wstring extensionCsrfToken;
-        // Where a server started without a token on its command line writes it.
+        std::wstring appDataDir;
         std::wstring discoveryFolder;
         std::vector<int> explicitMainPorts;
         int extensionPort = 0;
         bool cli = false;
-        bool richQuotaLikely = false;
+        AntigravityServerTier tier = AntigravityServerTier::DesktopLanguageServer;
     };
     std::vector<Candidate> candidates;
     PROCESSENTRY32W pe{};
@@ -156,7 +179,7 @@ static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundSe
     DWORD currentSessionId = 0;
     if (!ProcessIdToSessionId(GetCurrentProcessId(), &currentSessionId)) {
         CloseHandle(snap);
-        return false;
+        return;
     }
 
     if (Process32FirstW(snap, &pe)) {
@@ -169,9 +192,8 @@ static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundSe
                        exeName == L"antigravity_cli.exe";
             bool languageServer = exeName.rfind(L"language_server", 0) == 0 ||
                                   exeName == L"language-server.exe";
-            if (!cli && !languageServer) {
-                continue;
-            }
+            if (!cli && !languageServer) continue;
+
             DWORD processSessionId = 0;
             if (!ProcessIdToSessionId(pe.th32ProcessID, &processSessionId) ||
                 processSessionId != currentSessionId) {
@@ -207,34 +229,38 @@ static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundSe
                 continue;
             }
 
+            std::wstring rawAppDataDir;
+            for (PCWSTR flag : std::array<PCWSTR, 2>{L"app_data_dir", L"app-data-dir"}) {
+                rawAppDataDir = ParseCmdLineFlag(cmdLine, flag);
+                if (!rawAppDataDir.empty()) break;
+            }
+            if (rawAppDataDir.empty()) rawAppDataDir = L"antigravity";
+
             Candidate candidate;
             candidate.pid = pe.th32ProcessID;
             candidate.mainCsrfToken = std::move(mainCsrf);
             candidate.extensionCsrfToken = std::move(extensionCsrf);
+            candidate.appDataDir = NormalizeAntigravityAppDataDir(rawAppDataDir);
             candidate.cli = cli;
             // A server given its token in its environment writes it to a discovery file under
             // <home>\.gemini\<app data dir>\daemon.
             if (candidate.mainCsrfToken.empty()) {
-                std::wstring appDataDir;
-                for (PCWSTR flag : std::array<PCWSTR, 2>{L"app_data_dir", L"app-data-dir"}) {
-                    appDataDir = ParseCmdLineFlag(cmdLine, flag);
-                    if (!appDataDir.empty()) break;
-                }
-                if (appDataDir.empty()) appDataDir = L"antigravity";
                 wchar_t home[MAX_PATH];
                 DWORD homeLength = GetEnvironmentVariableW(L"USERPROFILE", home, ARRAYSIZE(home));
                 if (homeLength > 0 && homeLength < ARRAYSIZE(home) &&
-                    appDataDir.find_first_of(L"\\/:") == std::wstring::npos &&
-                    appDataDir.find_first_not_of(L'.') != std::wstring::npos) {
+                    rawAppDataDir.find_first_of(L"\\/:") == std::wstring::npos &&
+                    rawAppDataDir.find_first_not_of(L'.') != std::wstring::npos) {
                     candidate.discoveryFolder =
-                        std::wstring(home, homeLength) + L"\\.gemini\\" + appDataDir + L"\\daemon";
+                        std::wstring(home, homeLength) + L"\\.gemini\\" + rawAppDataDir + L"\\daemon";
                 }
             }
             bool ide = lowerCmdLine.find(L"antigravity-ide") != std::wstring::npos ||
                        lowerCmdLine.find(L"antigravity ide") != std::wstring::npos ||  // i18n-en
                        lowerCmdLine.find(L"\\extensions\\antigravity\\") != std::wstring::npos ||
                        lowerCmdLine.find(L"/extensions/antigravity/") != std::wstring::npos;
-            candidate.richQuotaLikely = cli || !ide;
+            candidate.tier = cli ? AntigravityServerTier::Cli :
+                             ide ? AntigravityServerTier::IdeExtension :
+                                   AntigravityServerTier::DesktopLanguageServer;
             for (PCWSTR flag : std::array<PCWSTR, 4>{
                      L"https_server_port", L"server_port",
                      L"https-server-port", L"server-port"}) {
@@ -264,26 +290,63 @@ static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundSe
         } while (Process32NextW(snap, &pe));
     }
     CloseHandle(snap);
+    if (g_unloading) return;
 
-    std::stable_sort(candidates.begin(), candidates.end(),
-                     [](const Candidate& a, const Candidate& b) {
-                         return a.richQuotaLikely && !b.richQuotaLikely;
-                     });
-
-    AntigravityServerInfo legacyInfo;
-    for (auto& candidate : candidates) {
-        if (g_unloading) return false;
-        if (!candidate.richQuotaLikely && legacyInfo.port > 0) {
-            *info = std::move(legacyInfo);
+    const ULONGLONG now = NowUnixMs();
+    std::erase_if(g_antigravityCachedServers, [&](const AntigravityServerEndpoint& ep) {
+        if (ep.pid == 0) return false;
+        bool alive = std::any_of(candidates.begin(), candidates.end(),
+                                 [&](const Candidate& c) { return c.pid == ep.pid; });
+        if (!alive) return true;
+        // Periodically re-probe legacy UserStatus servers in case Summary becomes available.
+        if (ep.quotaSource == AntigravityQuotaSource::UserStatus &&
+            (ep.discoveredMs == 0 || now < ep.discoveredMs ||
+             now - ep.discoveredMs >= 5ULL * 60 * 1000)) {
             return true;
         }
+        return false;
+    });
 
-        struct Endpoint {
+    std::stable_sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
+        if (a.appDataDir != b.appDataDir) return a.appDataDir < b.appDataDir;
+        return int(a.tier) < int(b.tier);
+    });
+
+    auto hasCachedPid = [](DWORD pid) {
+        return std::any_of(g_antigravityCachedServers.begin(), g_antigravityCachedServers.end(),
+                           [pid](const AntigravityServerEndpoint& ep) { return ep.pid == pid; });
+    };
+    auto hasCachedTier1 = [](const std::wstring& appDataDir) {
+        return std::any_of(g_antigravityCachedServers.begin(), g_antigravityCachedServers.end(),
+                           [&](const AntigravityServerEndpoint& ep) {
+                               return ep.appDataDir == appDataDir &&
+                                      ep.tier == AntigravityServerTier::DesktopLanguageServer;
+                           });
+    };
+
+    for (auto& candidate : candidates) {
+        if (g_unloading) return;
+        if (hasCachedPid(candidate.pid)) continue;
+        // Avoid probing lagging Tier 2/3 servers in an appDataDir whose Tier 1 server is active.
+        if (candidate.tier != AntigravityServerTier::DesktopLanguageServer &&
+            hasCachedTier1(candidate.appDataDir)) {
+            continue;
+        }
+
+        struct ProbeEndpoint {
             int port;
             bool secure;
             const std::wstring* csrfToken;
         };
-        std::vector<Endpoint> endpoints;
+        std::vector<ProbeEndpoint> endpoints;
+        auto addEndpoint = [&](int port, bool secure, const std::wstring* token) {
+            if (port <= 0 || port > 65535) return;
+            for (const ProbeEndpoint& existing : endpoints) {
+                if (existing.port == port && existing.secure == secure) return;
+            }
+            endpoints.push_back({port, secure, token});
+        };
+
         std::vector<int> ports = candidate.explicitMainPorts;
         ports.erase(std::remove(ports.begin(), ports.end(), candidate.extensionPort),
                     ports.end());
@@ -292,8 +355,10 @@ static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundSe
             if (std::find(ports.begin(), ports.end(), port) == ports.end()) ports.push_back(port);
         }
 
-        // The discovery file of the server's HTTP port names its PID and token. Files outlive
-        // their server and a later one can take the port: only one naming this PID counts.
+        // The discovery file of the server's HTTP port names its PID, ports and token. Files
+        // outlive their server and a later one can take the port: only one naming this PID counts.
+        int hubHttpsPort = 0;
+        int hubHttpPort = 0;
         if (candidate.mainCsrfToken.empty() && !candidate.discoveryFolder.empty()) {
             for (int port : ports) {
                 winrt::file_handle file{CreateFileW(
@@ -312,6 +377,8 @@ static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundSe
                     if (GetNum(discovery, L"pid") == candidate.pid && !token.empty() &&
                         token.find_first_of(L"\r\n") == std::wstring::npos) {
                         candidate.mainCsrfToken = std::move(token);
+                        hubHttpsPort = (int)GetNum(discovery, L"httpsPort", 0);
+                        hubHttpPort = (int)GetNum(discovery, L"httpPort", 0);
                         break;
                     }
                 } catch (...) {
@@ -321,64 +388,73 @@ static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundSe
         }
 
         if (candidate.cli || !candidate.mainCsrfToken.empty()) {
+            // Prefer the hub discovery file's primary ports before generic listening ports to skip
+            // ephemeral 401/404 secondary ports opened by language_server.exe.
+            if (hubHttpsPort > 0) addEndpoint(hubHttpsPort, true, &candidate.mainCsrfToken);
+            if (hubHttpPort > 0) addEndpoint(hubHttpPort, false, &candidate.mainCsrfToken);
             for (int port : ports) {
-                endpoints.push_back({port, true, &candidate.mainCsrfToken});
-                endpoints.push_back({port, false, &candidate.mainCsrfToken});
+                addEndpoint(port, true, &candidate.mainCsrfToken);
+                addEndpoint(port, false, &candidate.mainCsrfToken);
             }
         }
         if (candidate.extensionPort > 0 && !candidate.extensionCsrfToken.empty()) {
-            endpoints.push_back(
-                {candidate.extensionPort, false, &candidate.extensionCsrfToken});
+            addEndpoint(candidate.extensionPort, false, &candidate.extensionCsrfToken);
         }
-        if (endpoints.empty() && !candidate.cli && foundServer) *foundServer = true;
+        if (endpoints.empty() && !candidate.cli && foundUnresolvedServer) *foundUnresolvedServer = true;
 
+        bool resolved = false;
         for (const auto& endpoint : endpoints) {
-            if (g_unloading) return false;
-            HttpResult quota = HttpRequestLocal(
-                endpoint.port, endpoint.secure,
-                L"/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary",
-                endpoint.csrfToken->c_str(), 1500);
-            if (!quota.ok) continue;
-            if (foundServer) *foundServer = true;
-
-            AccountData probeData;
-            if (quota.status == 200 &&
-                ParseAntigravityQuotaSummary(quota.body, &probeData, nullptr)) {
-                info->port = endpoint.port;
-                info->secure = endpoint.secure;
-                info->csrfToken = *endpoint.csrfToken;
-                info->quotaSource = AntigravityQuotaSource::Summary;
-                return true;
-            }
-
+            if (g_unloading) return;
             HttpResult status = HttpRequestLocal(
                 endpoint.port, endpoint.secure,
                 L"/exa.language_server_pb.LanguageServerService/GetUserStatus",
                 endpoint.csrfToken->c_str(), 1500);
             if (!status.ok) continue;
-            if (foundServer) *foundServer = true;
-            probeData = {};
-            if (status.status == 200 &&
-                ParseAntigravityUserStatus(status.body, &probeData, nullptr) &&
-                (probeData.win5h.pct >= 0 || probeData.winWeek.pct >= 0 ||
-                 probeData.antigravityThirdParty5h.pct >= 0 ||
-                 probeData.antigravityThirdPartyWeek.pct >= 0)) {
-                legacyInfo.port = endpoint.port;
-                legacyInfo.secure = endpoint.secure;
-                legacyInfo.csrfToken = *endpoint.csrfToken;
-                legacyInfo.quotaSource = AntigravityQuotaSource::UserStatus;
-                if (!candidate.richQuotaLikely) {
-                    *info = std::move(legacyInfo);
-                    return true;
+            if (status.status != 200) continue;
+
+            AntigravityUserStatusIdentity identity;
+            if (!ParseAntigravityUserStatusIdentity(status.body, &identity) || !identity.hasUserStatus) {
+                continue;
+            }
+
+            AntigravityQuotaSource quotaSource = AntigravityQuotaSource::Summary;
+            if (!identity.email.empty() && !identity.hasErrorMessage) {
+                HttpResult quota = HttpRequestLocal(
+                    endpoint.port, endpoint.secure,
+                    L"/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary",
+                    endpoint.csrfToken->c_str(), 1500);
+                if (g_unloading) return;
+                if (quota.ok) {
+                    AccountData probeSummary;
+                    bool summaryOk = quota.status == 200 &&
+                                     ParseAntigravityQuotaSummary(quota.body, &probeSummary, nullptr);
+                    if (!summaryOk) {
+                        AccountData probeLegacy;
+                        bool legacyOk = ParseAntigravityUserStatus(status.body, &probeLegacy, nullptr) &&
+                                        AntigravityHasUsableQuota(probeLegacy);
+                        bool summaryUnsupported = quota.status == 404 || quota.status == 405 ||
+                                                  quota.status == 501 ||
+                                                  (quota.status == 200 && legacyOk);
+                        if (summaryUnsupported) quotaSource = AntigravityQuotaSource::UserStatus;
+                    }
                 }
             }
+
+            AntigravityServerEndpoint cached;
+            cached.pid = candidate.pid;
+            cached.port = endpoint.port;
+            cached.secure = endpoint.secure;
+            cached.csrfToken = *endpoint.csrfToken;
+            cached.appDataDir = candidate.appDataDir;
+            cached.tier = candidate.tier;
+            cached.quotaSource = quotaSource;
+            cached.discoveredMs = NowUnixMs();
+            g_antigravityCachedServers.push_back(std::move(cached));
+            resolved = true;
+            break;
         }
+        if (!resolved && !candidate.cli && foundUnresolvedServer) *foundUnresolvedServer = true;
     }
-    if (legacyInfo.port > 0) {
-        *info = std::move(legacyInfo);
-        return true;
-    }
-    return false;
 }
 
 // The language server is loopback-only and may use a self-signed HTTPS certificate.
@@ -712,152 +788,255 @@ static bool ParseAntigravityUserStatus(const std::string& body, AccountData* d,
     }
 }
 
-static void FetchAntigravityAccount(AccountData* d) {
-    d->error = {};
-    d->retryDeadlineMs = 0;
-    d->needsLogin = false;
-    if (g_unloading) return;
-
-    AntigravityServerInfo info;
-    bool useCached = false;
-    if (g_antigravityCachedInfo.port > 0) {
-        info = g_antigravityCachedInfo;
-        useCached = true;
-        ULONGLONG now = NowUnixMs();
-        if (info.quotaSource == AntigravityQuotaSource::UserStatus &&
-            (info.discoveredMs == 0 || now < info.discoveredMs ||
-             now - info.discoveredMs >= 5ULL * 60 * 1000)) {
-            AntigravityServerInfo refreshedInfo;
-            if (DiscoverAntigravityServer(&refreshedInfo)) {
-                refreshedInfo.discoveredMs = now;
-                info = std::move(refreshedInfo);
-                g_antigravityCachedInfo = info;
-            } else if (!g_unloading) {
-                info.discoveredMs = now;
-                g_antigravityCachedInfo = info;
-            }
+static bool ParseAntigravityUserStatusIdentity(const std::string& body,
+                                               AntigravityUserStatusIdentity* out) {
+    *out = {};
+    try {
+        auto root = JsonObject::Parse(Utf8ToWide(body));
+        JsonObject payload = root;
+        if (auto response = GetObj(root, L"response")) payload = response;
+        auto userStatus = GetObj(payload, L"userStatus");
+        if (!userStatus) return false;
+        out->hasUserStatus = true;
+        out->email = NormalizeAntigravityEmail(GetStr(userStatus, L"email"));
+        if (auto configData = GetObj(userStatus, L"cascadeModelConfigData")) {
+            out->hasErrorMessage = !GetStr(configData, L"errorMessage").empty();
         }
+        return true;
+    } catch (...) {
+        return false;
     }
+}
 
-    if (!useCached) {
-        bool foundServer = false;
-        if (!DiscoverAntigravityServer(&info, &foundServer)) {
-            if (g_unloading) return;
-            d->stale = true;
-            d->error = {foundServer ? AccountErrorCode::AntigravityUnavailable :
-                                      AccountErrorCode::AntigravityNotRunning};
-            return;
-        }
-        info.discoveredMs = NowUnixMs();
-        g_antigravityCachedInfo = info;
-    }
-
-    auto fetchFromServer = [&](const AntigravityServerInfo& server, AccountData* fresh,
-                               HttpResult* summaryResult, HttpResult* statusResult,
-                               bool* summaryParsed, AccountError* parseError) {
-        *fresh = {};
-        fresh->plan = d->plan;
-        *summaryResult = {};
-        *statusResult = {};
-        *summaryParsed = false;
-        *parseError = {};
-
-        if (server.quotaSource == AntigravityQuotaSource::Summary) {
-            *summaryResult = HttpRequestLocal(
-                server.port, server.secure,
-                L"/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary",
-                server.csrfToken.c_str(), 5000);
-            if (summaryResult->ok && summaryResult->status == 200) {
-                *summaryParsed =
-                    ParseAntigravityQuotaSummary(summaryResult->body, fresh, parseError);
-            }
-        }
-        if (g_unloading) return false;
-
-        *statusResult = HttpRequestLocal(
-            server.port, server.secure,
-            L"/exa.language_server_pb.LanguageServerService/GetUserStatus",
-            server.csrfToken.c_str(), 5000);
-        if (statusResult->ok && statusResult->status == 200) {
-            AccountError statusError;
-            if (!ParseAntigravityUserStatus(statusResult->body, fresh, &statusError) && !*parseError) {
-                *parseError = std::move(statusError);
-            }
-        }
-
-        bool parsed = fresh->win5h.pct >= 0 || fresh->winWeek.pct >= 0 ||
-                      fresh->fableWeek.pct >= 0 || fresh->antigravityThirdParty5h.pct >= 0 ||
-                      fresh->antigravityThirdPartyWeek.pct >= 0;
-        if (!parsed && !*parseError) *parseError = {AccountErrorCode::NoUsableQuota};
-        return parsed;
-    };
-
-    AccountData fresh;
-    HttpResult summaryResult;
-    HttpResult statusResult;
-    bool summaryParsed = false;
-    AccountError parseError;
-    bool fetched = fetchFromServer(info, &fresh, &summaryResult, &statusResult,
-                                   &summaryParsed, &parseError);
+// Polls all local Antigravity language servers once per fetch round using appDataDir-grouped
+// 3-tier precedence, switch-time identity bracketing, and warmup downgrade protection. Also
+// publishes discovered signed-in sessions to g_antigravityActiveSessions for Settings > Accounts.
+static AntigravityRoundSnapshot PollAntigravityRound() {
+    AntigravityRoundSnapshot round;
+    if (g_unloading) return round;
 
     auto authenticationFailed = [](const HttpResult& result) {
         return result.ok && (result.status == 401 || result.status == 403);
     };
-    auto endpointIsInvalid = [&](const AntigravityServerInfo& server) {
-        return server.quotaSource == AntigravityQuotaSource::Summary ?
-            ((!summaryResult.ok && !statusResult.ok) ||
-             authenticationFailed(summaryResult) || authenticationFailed(statusResult)) :
-            (!statusResult.ok || authenticationFailed(statusResult));
+    auto betterSession = [](const AntigravitySessionReading& candidate,
+                            const AntigravitySessionReading& existing) {
+        if (int(candidate.tier) != int(existing.tier)) {
+            return int(candidate.tier) < int(existing.tier);
+        }
+        return candidate.quotaSource == AntigravityQuotaSource::Summary &&
+               existing.quotaSource != AntigravityQuotaSource::Summary;
     };
-    bool endpointInvalid = endpointIsInvalid(info);
-    if (useCached && !fetched && endpointInvalid && !g_unloading) {
-        g_antigravityCachedInfo = {};
-        bool foundServer = false;
-        if (DiscoverAntigravityServer(&info, &foundServer)) {
-            info.discoveredMs = NowUnixMs();
-            g_antigravityCachedInfo = info;
-            fetched = fetchFromServer(info, &fresh, &summaryResult, &statusResult,
-                                      &summaryParsed, &parseError);
-            endpointInvalid = endpointIsInvalid(info);
-        } else {
-            if (g_unloading) return;
-            d->stale = true;
-            d->error = {foundServer ? AccountErrorCode::AntigravityUnavailable :
-                                      AccountErrorCode::AntigravityNotRunning};
+    auto mergeSession = [&](AntigravitySessionReading reading) {
+        for (AntigravitySessionReading& existing : round.sessions) {
+            if (existing.accountHash != reading.accountHash) continue;
+            if (betterSession(reading, existing)) existing = std::move(reading);
             return;
         }
-    }
-    if (g_unloading) return;
+        round.sessions.push_back(std::move(reading));
+    };
 
-    if (!fetched) {
-        d->stale = true;
-        bool networkError = info.quotaSource == AntigravityQuotaSource::Summary ?
-                                !summaryResult.ok && !statusResult.ok :
-                                !statusResult.ok;
-        if (networkError) {
-            d->error = {AccountErrorCode::LanguageServerNetwork};
-        } else if (info.quotaSource == AntigravityQuotaSource::Summary &&
-                   summaryResult.ok && summaryResult.status != 200) {
-            d->error = {.code = AccountErrorCode::LanguageServerHttp, .status = summaryResult.status};
-        } else if (statusResult.ok && statusResult.status != 200) {
-            d->error = {.code = AccountErrorCode::LanguageServerHttp, .status = statusResult.status};
-        } else {
-            d->error = parseError ? parseError : AccountError{AccountErrorCode::LanguageServerResponse};
+    bool foundUnresolved = false;
+    for (int attempt = 0; attempt < 2 && !g_unloading; ++attempt) {
+        bool unresolvedPass = false;
+        RefreshAntigravityServerCache(&unresolvedPass);
+        foundUnresolved = foundUnresolved || unresolvedPass;
+        if (g_unloading) return round;
+
+        // Deterministic group order: default "antigravity" first, then alphabetical; within each
+        // appDataDir, DesktopLanguageServer -> Cli -> IdeExtension.
+        std::stable_sort(g_antigravityCachedServers.begin(), g_antigravityCachedServers.end(),
+                         [](const AntigravityServerEndpoint& a, const AntigravityServerEndpoint& b) {
+                             bool aDef = a.appDataDir == L"antigravity";
+                             bool bDef = b.appDataDir == L"antigravity";
+                             if (aDef != bDef) return aDef;
+                             if (a.appDataDir != b.appDataDir) return a.appDataDir < b.appDataDir;
+                             if (int(a.tier) != int(b.tier)) return int(a.tier) < int(b.tier);
+                             return a.discoveredMs < b.discoveredMs;
+                         });
+
+        std::vector<std::pair<DWORD, int>> invalidatedEndpoints;
+        std::wstring currentDir;
+        bool tier1Answered = false;
+        bool tier2GotSignedIn = false;
+
+        for (size_t idx = 0; idx < g_antigravityCachedServers.size() && !g_unloading; ++idx) {
+            AntigravityServerEndpoint& ep = g_antigravityCachedServers[idx];
+            if (idx == 0 || ep.appDataDir != currentDir) {
+                currentDir = ep.appDataDir;
+                tier1Answered = false;
+                tier2GotSignedIn = false;
+            }
+            // Tier 1 desktop language_server* is authoritative in its appDataDir.
+            if (tier1Answered && ep.tier != AntigravityServerTier::DesktopLanguageServer) continue;
+            // Once a CLI daemon in this appDataDir returns a live session, skip sibling CLI/IDE.
+            if (tier2GotSignedIn && ep.tier >= AntigravityServerTier::Cli) continue;
+
+            HttpResult statusResult = HttpRequestLocal(
+                ep.port, ep.secure,
+                L"/exa.language_server_pb.LanguageServerService/GetUserStatus",
+                ep.csrfToken.c_str(), 5000);
+            if (g_unloading) break;
+
+            if (!statusResult.ok || authenticationFailed(statusResult)) {
+                if (!round.fallbackError) {
+                    round.fallbackError = !statusResult.ok
+                                              ? AccountError{AccountErrorCode::LanguageServerNetwork}
+                                              : AccountError{.code = AccountErrorCode::LanguageServerHttp,
+                                                             .status = statusResult.status};
+                }
+                if (ep.pid != 0) invalidatedEndpoints.push_back({ep.pid, ep.port});
+                continue;
+            }
+            if (statusResult.status != 200) {
+                if (!round.fallbackError) {
+                    round.fallbackError = {.code = AccountErrorCode::LanguageServerHttp,
+                                           .status = statusResult.status};
+                }
+                continue;
+            }
+
+            AntigravityUserStatusIdentity identity;
+            if (!ParseAntigravityUserStatusIdentity(statusResult.body, &identity) ||
+                !identity.hasUserStatus) {
+                if (!round.fallbackError) {
+                    round.fallbackError = {identity.hasUserStatus ? AccountErrorCode::UserStatusInvalid
+                                                                  : AccountErrorCode::NoUserStatus};
+                }
+                continue;
+            }
+
+            round.foundAnyServer = true;
+            if (ep.tier == AntigravityServerTier::DesktopLanguageServer) tier1Answered = true;
+
+            if (identity.email.empty()) {
+                ep.lastEmailHash.clear();
+                round.anySignedOutServer = true;
+                continue;
+            }
+
+            std::wstring emailHash = AntigravityAccountHash(identity.email);
+            if (emailHash.empty()) {
+                if (!round.fallbackError) round.fallbackError = {AccountErrorCode::InternalError};
+                continue;
+            }
+            std::wstring emailHint = MaskAntigravityEmail(identity.email);
+            const bool identityChanged = !ep.lastEmailHash.empty() && ep.lastEmailHash != emailHash;
+
+            AccountData fresh;
+            HttpResult summaryResult;
+            bool summaryParsed = false;
+            AccountError parseError;
+            if (ep.quotaSource == AntigravityQuotaSource::Summary) {
+                summaryResult = HttpRequestLocal(
+                    ep.port, ep.secure,
+                    L"/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary",
+                    ep.csrfToken.c_str(), 5000);
+                if (g_unloading) break;
+                if (summaryResult.ok && summaryResult.status == 200) {
+                    summaryParsed = ParseAntigravityQuotaSummary(summaryResult.body, &fresh, &parseError);
+                }
+            }
+
+            AccountError statusError;
+            if (!ParseAntigravityUserStatus(statusResult.body, &fresh, &statusError) && !parseError) {
+                parseError = std::move(statusError);
+            }
+
+            // Switch-time mismatch bracket: if a cached server's email changed in place, re-check
+            // GetUserStatus after RetrieveUserQuotaSummary so old quota never pairs with new email.
+            if (identityChanged && ep.quotaSource == AntigravityQuotaSource::Summary && !g_unloading) {
+                HttpResult confirmResult = HttpRequestLocal(
+                    ep.port, ep.secure,
+                    L"/exa.language_server_pb.LanguageServerService/GetUserStatus",
+                    ep.csrfToken.c_str(), 5000);
+                if (g_unloading) break;
+                AntigravityUserStatusIdentity confirmIdentity;
+                std::wstring confirmHash;
+                if (confirmResult.ok && confirmResult.status == 200 &&
+                    ParseAntigravityUserStatusIdentity(confirmResult.body, &confirmIdentity) &&
+                    confirmIdentity.hasUserStatus && !confirmIdentity.email.empty()) {
+                    confirmHash = AntigravityAccountHash(confirmIdentity.email);
+                }
+                if (confirmHash != emailHash) {
+                    ep.lastEmailHash.clear();
+                    round.anyWarmupServer = true;
+                    continue;
+                }
+            }
+
+            const bool parsed = AntigravityHasUsableQuota(fresh);
+
+            // Warmup downgrade guard: transient empty HTTP 200 summary while GetUserStatus still
+            // reports cascadeModelConfigData.errorMessage must not downgrade Summary -> UserStatus.
+            if (!parsed && identity.hasErrorMessage) {
+                ep.lastEmailHash = emailHash;
+                round.anyWarmupServer = true;
+                continue;
+            }
+
+            if (ep.quotaSource == AntigravityQuotaSource::Summary && summaryResult.ok) {
+                const bool summaryUnsupported =
+                    summaryResult.status == 404 || summaryResult.status == 405 ||
+                    summaryResult.status == 501 ||
+                    (summaryResult.status == 200 && !summaryParsed && !identity.hasErrorMessage && parsed);
+                if (summaryUnsupported) {
+                    ep.quotaSource = AntigravityQuotaSource::UserStatus;
+                    ep.discoveredMs = NowUnixMs();
+                }
+            }
+
+            if (!parsed) {
+                if (!round.fallbackError) {
+                    if (ep.quotaSource == AntigravityQuotaSource::Summary && !summaryResult.ok) {
+                        round.fallbackError = {AccountErrorCode::LanguageServerNetwork};
+                    } else if (ep.quotaSource == AntigravityQuotaSource::Summary &&
+                               summaryResult.ok && summaryResult.status != 200) {
+                        round.fallbackError = {.code = AccountErrorCode::LanguageServerHttp,
+                                               .status = summaryResult.status};
+                    } else {
+                        round.fallbackError =
+                            parseError ? parseError : AccountError{AccountErrorCode::NoUsableQuota};
+                    }
+                }
+                continue;
+            }
+
+            ep.lastEmailHash = emailHash;
+            fresh.stale = false;
+            fresh.lastSuccessMs = NowUnixMs();
+            mergeSession({std::move(emailHash), std::move(emailHint), std::move(fresh),
+                          ep.quotaSource, ep.tier});
+            if (ep.tier == AntigravityServerTier::Cli) tier2GotSignedIn = true;
         }
-        if (endpointInvalid) g_antigravityCachedInfo = {};
-        return;
+
+        if (invalidatedEndpoints.empty() || g_unloading) break;
+        std::erase_if(g_antigravityCachedServers, [&](const AntigravityServerEndpoint& ep) {
+            return std::any_of(invalidatedEndpoints.begin(), invalidatedEndpoints.end(),
+                               [&](const auto& inv) { return inv.first == ep.pid && inv.second == ep.port; });
+        });
+        // Retry once after dropping stale cached endpoints; keep already-found sessions and reset
+        // fallbackError if rediscovery succeeds.
+        if (round.sessions.empty()) round.fallbackError = {};
     }
 
-    bool summaryUnsupported = summaryResult.ok &&
-        ((summaryResult.status == 200 && !summaryParsed) ||
-         summaryResult.status == 404 || summaryResult.status == 405 ||
-         summaryResult.status == 501);
-    if (info.quotaSource == AntigravityQuotaSource::Summary && summaryUnsupported) {
-        info.quotaSource = AntigravityQuotaSource::UserStatus;
-        info.discoveredMs = NowUnixMs();
+    if (foundUnresolved) round.foundAnyServer = true;
+
+    std::stable_sort(round.sessions.begin(), round.sessions.end(),
+                     [&](const AntigravitySessionReading& a, const AntigravitySessionReading& b) {
+                         return betterSession(a, b);
+                     });
+
+    if (!g_unloading) {
+        std::vector<AntigravityActiveSession> published;
+        published.reserve(round.sessions.size());
+        for (const AntigravitySessionReading& session : round.sessions) {
+            published.push_back({session.accountHash, session.emailHint, session.data.plan});
+        }
+        std::lock_guard<std::mutex> lk(g_antigravitySessionsMutex);
+        g_antigravityActiveSessions = std::move(published);
+        g_antigravityFoundServer = round.foundAnyServer;
+        g_antigravitySignedOut = round.anySignedOutServer && round.sessions.empty();
     }
-    g_antigravityCachedInfo = info;
-    fresh.stale = false;
-    fresh.lastSuccessMs = NowUnixMs();
-    *d = std::move(fresh);
+
+    return round;
 }

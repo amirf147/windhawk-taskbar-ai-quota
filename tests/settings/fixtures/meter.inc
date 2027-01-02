@@ -1999,6 +1999,83 @@ static void RunAccountTests() {
         CHECK(!WindowUsageResetPassed({50, kNow - 1, kFiveHours}, kNow, kNow + 10 * kMinute));
     });
 
+    Run("Antigravity round dispatch: single unbound, multi unbound, bound active/inactive, concurrent profiles, and errors", [] {
+        const std::wstring hashA(64, L'a'), hashB(64, L'b');
+        auto makeReading = [&](const std::wstring& hash, double pct5h, double pctWeek, PCWSTR plan,
+                               AntigravityServerTier tier = AntigravityServerTier::DesktopLanguageServer) {
+            AntigravitySessionReading r;
+            r.accountHash = hash;
+            r.emailHint = hash == hashA ? L"a***a@example.com" : L"b***b@example.com";
+            r.tier = tier;
+            r.data.win5h = {pct5h, kNow + kFiveHours, kFiveHours};
+            r.data.winWeek = {pctWeek, kNow + kWeeklyWindowMs, kWeeklyWindowMs};
+            r.data.plan = plan;
+            r.data.lastSuccessMs = kNow;
+            r.data.stale = false;
+            return r;
+        };
+
+        // Single unbound entry matches the highest-precedence session (backward compatible).
+        AccountConfig sole = Account(L"antigravity", L"G");
+        AntigravityRoundSnapshot round;
+        round.foundAnyServer = true;
+        round.sessions = {makeReading(hashA, 25, 40, L"Pro")};
+        AccountData data;
+        ApplyAntigravityRoundSnapshot(sole, 1, round, &data);
+        CHECK(!data.stale && !data.needsLogin && !data.error && data.win5h.pct == 25 &&
+              data.winWeek.pct == 40 && data.plan == L"Pro" && data.lastSuccessMs == kNow);
+
+        // Two Antigravity entries: unbound entry never matches any server and keeps prior readings stale.
+        ApplyAntigravityRoundSnapshot(sole, 2, round, &data);
+        CHECK(data.stale && !data.needsLogin && data.error.code == AccountErrorCode::AntigravityNotBound &&
+              data.win5h.pct == 25 && data.lastSuccessMs == kNow);
+
+        // Bound to A while A is active -> fresh; bound to B while A is active -> quiet AntigravityNotActive.
+        AccountConfig accA = Account(L"antigravity", L"G1");
+        accA.boundAccountHash = hashA;
+        AccountConfig accB = Account(L"antigravity", L"G2");
+        accB.boundAccountHash = hashB;
+        AccountData dataA, dataB;
+        dataB.winWeek = {70, kNow + kWeeklyWindowMs, kWeeklyWindowMs};
+        dataB.lastSuccessMs = kNow - 10 * kMinute;
+        ApplyAntigravityRoundSnapshot(accA, 2, round, &dataA);
+        ApplyAntigravityRoundSnapshot(accB, 2, round, &dataB);
+        CHECK(!dataA.stale && !dataA.error && dataA.win5h.pct == 25);
+        CHECK(dataB.stale && !dataB.needsLogin && dataB.error.code == AccountErrorCode::AntigravityNotActive &&
+              dataB.winWeek.pct == 70 && dataB.lastSuccessMs == kNow - 10 * kMinute);
+
+        // Concurrent multi-profile sessions: both A and B update independently in one round.
+        round.sessions.push_back(makeReading(hashB, 60, 80, L"Ultra"));
+        ApplyAntigravityRoundSnapshot(accA, 2, round, &dataA);
+        ApplyAntigravityRoundSnapshot(accB, 2, round, &dataB);
+        CHECK(!dataA.stale && dataA.win5h.pct == 25 && dataA.plan == L"Pro");
+        CHECK(!dataB.stale && !dataB.error && dataB.win5h.pct == 60 && dataB.winWeek.pct == 80 &&
+              dataB.plan == L"Ultra");
+
+        // Signed-out server -> AntigravityNotSignedIn; preserves last readings.
+        AntigravityRoundSnapshot signedOut;
+        signedOut.foundAnyServer = true;
+        signedOut.anySignedOutServer = true;
+        ApplyAntigravityRoundSnapshot(accA, 2, signedOut, &dataA);
+        CHECK(dataA.stale && !dataA.needsLogin && dataA.error.code == AccountErrorCode::AntigravityNotSignedIn &&
+              dataA.win5h.pct == 25);
+
+        // Warmup / unresolved server -> AntigravityUnavailable; fallbackError wins over generic unavailable.
+        AntigravityRoundSnapshot warmup;
+        warmup.foundAnyServer = true;
+        warmup.anyWarmupServer = true;
+        ApplyAntigravityRoundSnapshot(accA, 2, warmup, &dataA);
+        CHECK(dataA.stale && dataA.error.code == AccountErrorCode::AntigravityUnavailable && dataA.win5h.pct == 25);
+        warmup.fallbackError = {.code = AccountErrorCode::LanguageServerHttp, .status = 502};
+        ApplyAntigravityRoundSnapshot(accA, 2, warmup, &dataA);
+        CHECK(dataA.stale && dataA.error.code == AccountErrorCode::LanguageServerHttp && dataA.error.status == 502);
+
+        // No server running -> AntigravityNotRunning.
+        AntigravityRoundSnapshot none;
+        ApplyAntigravityRoundSnapshot(accA, 2, none, &dataA);
+        CHECK(dataA.stale && !dataA.needsLogin && dataA.error.code == AccountErrorCode::AntigravityNotRunning);
+    });
+
     Run("warning mark, label and identity dimming", [] {
         auto meters = [](bool stale, std::wstring error, bool warning = true) {
             AccountData data = Fresh({10, -1, -1, -1});

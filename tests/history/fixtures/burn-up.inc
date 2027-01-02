@@ -531,4 +531,39 @@
             CHECK(tailContents(cache, 9) == expected(journal, 9, from));
             CHECK(tailContents(cache, 7) == expected(journal, 7, from));
         });
+        Run("burn-up/Antigravity trailing failed boundary preserves stale curve, same-window resume disconnects, reset starts fresh", [&] {
+            auto ag = [&](ULONGLONG time, double used, ULONGLONG resetAt, bool failed = false) {
+                HistorySample sample{};
+                sample.accountId = 9; sample.provider = 3; sample.session = 1;
+                sample.timeMs = time; sample.intervalMs = 60000;
+                sample.failed = failed ? 1 : 0;
+                if (!failed) sample.meters[1] = {used, resetAt, kHistoryWeekMs};
+                return sample;
+            };
+            std::deque<HistorySample> samples{
+                ag(start + hour, 10, reset),
+                ag(start + hour + 60000, 15, reset),
+                ag(start + hour + 120000, 0, 0, true),  // Active -> inactive boundary
+            };
+            // Trailing failed marker preserves the pre-inactive stale curve for the flyout.
+            auto staleCurve = BuildBurnUpCurve(samples, 1);
+            CHECK(staleCurve.points.size() == 2 && staleCurve.points[0].used == 10 && staleCurve.points[1].used == 15);
+            CHECK(!staleCurve.points[0].connect && staleCurve.points[1].connect);
+            // Resuming in the same window breaks the segment across the inactive period.
+            samples.push_back(ag(start + hour + 180000, 20, reset));
+            samples.push_back(ag(start + hour + 240000, 22, reset));
+            auto resumed = BuildBurnUpCurve(samples, 1);
+            CHECK(resumed.points.size() == 4);
+            CHECK(!resumed.points[0].connect && resumed.points[1].connect &&
+                  !resumed.points[2].connect && resumed.points[3].connect);
+            // Resuming after a window reset starts a fresh curve with only post-reset readings.
+            const ULONGLONG nextReset = reset + kHistoryWeekMs;
+            samples.push_back(ag(start + hour + 300000, 0, 0, true));
+            samples.push_back(ag(reset + 60000, 2, nextReset));
+            samples.push_back(ag(reset + 120000, 5, nextReset));
+            auto afterReset = BuildBurnUpCurve(samples, 1);
+            CHECK(afterReset.resetMs == nextReset && afterReset.points.size() == 2 &&
+                  afterReset.points[0].used == 2 && afterReset.points[1].used == 5 &&
+                  !afterReset.points[0].connect && afterReset.points[1].connect);
+        });
     }

@@ -948,11 +948,6 @@ static bool LoadLegacySettings(Settings* out) {
     return true;
 }
 
-static size_t CountAntigravityAccounts(const std::vector<AccountConfig>& accounts) {
-    return size_t(std::count_if(accounts.begin(), accounts.end(),
-                                [](const AccountConfig& a) { return a.provider == L"antigravity"; }));
-}
-
 static bool AntigravityBindingInvalidated(const AccountConfig& oldAccount, size_t oldAgCount,
                                          const AccountConfig& newAccount, size_t newAgCount) {
     if (oldAccount.provider != L"antigravity" || newAccount.provider != L"antigravity") return false;

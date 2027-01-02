@@ -27,12 +27,6 @@ static uint64_t FetchAccount(const AccountConfig& acc, AccountData* d, uint64_t 
                              int* retryAfterSec, AccountDetailsCache* details) {
     uint64_t idHash = AccountIdentityHash(acc);
 
-    // Antigravity uses local language server discovery, not OAuth.
-    if (acc.provider == L"antigravity") {
-        FetchAntigravityAccount(d);
-        return CurrentSignInGeneration(idHash);
-    }
-
     bool anthropic = acc.provider == L"anthropic";
     bool openAi = acc.provider == L"openai";
     bool copilot = acc.provider == L"copilot";
@@ -523,6 +517,18 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
         ULONGLONG nextRetryMs = 0;
         ULONGLONG nextPollMs = 0;
         bool anyError = false;
+        const size_t antigravityCount = CountAntigravityAccounts(accounts);
+        std::optional<AntigravityRoundSnapshot> antigravityRound;
+        // Serve an on-demand Settings > Accounts Bind probe without forcing cloud polls early.
+        const uint64_t requestedProbeGen = g_antigravityProbeRequestedGen.load(std::memory_order_acquire);
+        if (requestedProbeGen > g_antigravityProbeCompletedGen.load(std::memory_order_acquire) &&
+            !g_unloading && IsTaskbarOwnerProcess()) {
+            antigravityRound = PollAntigravityRound();
+            if (!g_unloading) {
+                g_antigravityProbeCompletedGen.store(requestedProbeGen, std::memory_order_release);
+                NotifySettingsWindowChanged();
+            }
+        }
         for (size_t i = 0; i < accounts.size() && !g_unloading; i++) {
             ULONGLONG nowMs = NowUnixMs();
             // The account's sign-in was replaced or removed since its last poll: that login's
@@ -572,14 +578,39 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
             const ULONGLONG pollIntervalMs = (ULONGLONG)pollMinutes[i] * 60000;
             const uint64_t lastPollGeneration = pollSignInGeneration[i];
             int retryAfter = 0;
-            pollSignInGeneration[i] = readingGeneration[i] =
-                FetchAccount(accounts[i], &results[i], readingGeneration[i], &retryAfter, &accountDetails[i]);
-            // Its sign-in changed meanwhile: poll once more with the current one (none after a
-            // sign-out). Should it change again, publication drops the result.
-            if (pollSignInGeneration[i] != CurrentSignInGeneration(retryIdentityHashes[i])) {
-                retryAfter = 0;
+            if (accounts[i].provider == L"antigravity") {
+                uint64_t agGen = 0;
+                {
+                    std::lock_guard<std::mutex> authLock(g_authEpochMutex);
+                    agGen = SignInGenerationLocked(retryIdentityHashes[i]);
+                    if (agGen != readingGeneration[i]) {
+                        std::lock_guard<std::mutex> settingsLock(g_settingsMutex);
+                        auto it = std::find_if(g_settings.accounts.begin(), g_settings.accounts.end(),
+                            [&](const AccountConfig& account) {
+                                return AccountIdentityHash(account) == retryIdentityHashes[i];
+                            });
+                        std::lock_guard<std::mutex> dataLock(g_dataMutex);
+                        size_t idx = it != g_settings.accounts.end()
+                                         ? size_t(it - g_settings.accounts.begin())
+                                         : g_data.size();
+                        results[i] = idx < g_data.size() ? g_data[idx] : AccountData{};
+                    }
+                }
+                if (!antigravityRound) antigravityRound = PollAntigravityRound();
+                if (!g_unloading) {
+                    ApplyAntigravityRoundSnapshot(accounts[i], antigravityCount, *antigravityRound, &results[i]);
+                }
+                pollSignInGeneration[i] = readingGeneration[i] = agGen;
+            } else {
                 pollSignInGeneration[i] = readingGeneration[i] =
                     FetchAccount(accounts[i], &results[i], readingGeneration[i], &retryAfter, &accountDetails[i]);
+                // Its sign-in changed meanwhile: poll once more with the current one (none after a
+                // sign-out). Should it change again, publication drops the result.
+                if (pollSignInGeneration[i] != CurrentSignInGeneration(retryIdentityHashes[i])) {
+                    retryAfter = 0;
+                    pollSignInGeneration[i] = readingGeneration[i] =
+                        FetchAccount(accounts[i], &results[i], readingGeneration[i], &retryAfter, &accountDetails[i]);
+                }
             }
             // Another sign-in than its last poll's: its notifications and rate limit count start
             // over, as a new account's.
@@ -600,37 +631,47 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                 sample.provider = providerCode;
                 sample.failed = bool(results[i].error) || results[i].stale ||
                                 results[i].needsLogin;
-                if (!sample.failed) {
-                    const std::array<const WindowUsage*, 6> windows = {
-                        &results[i].win5h, &results[i].winWeek, &results[i].fableWeek,
-                        &results[i].extraUsage, &results[i].antigravityThirdParty5h,
-                        &results[i].antigravityThirdPartyWeek};
-                    for (size_t m = 0; m < windows.size(); ++m) {
-                        // Anthropic's extra budget, Copilot's AI credits and OpenCode Go's
-                        // monthly; OpenAI's user-chosen credit ceiling is not a historical quota.
-                        if (m == 3 && sample.provider != 1 && sample.provider != 4 && sample.provider != 5) {
-                            continue;
+                // Inactive/unbound/signed-out Antigravity entries emit one boundary failed marker
+                // on active-to-inactive transitions (deduplicated by AppendHistory), and emit
+                // nothing when never active in this session.
+                const bool skipInactiveNeverActive =
+                    accounts[i].provider == L"antigravity" && sample.failed && results[i].lastSuccessMs == 0 &&
+                    (results[i].error.code == AccountErrorCode::AntigravityNotActive ||
+                     results[i].error.code == AccountErrorCode::AntigravityNotSignedIn ||
+                     results[i].error.code == AccountErrorCode::AntigravityNotBound);
+                if (!skipInactiveNeverActive) {
+                    if (!sample.failed) {
+                        const std::array<const WindowUsage*, 6> windows = {
+                            &results[i].win5h, &results[i].winWeek, &results[i].fableWeek,
+                            &results[i].extraUsage, &results[i].antigravityThirdParty5h,
+                            &results[i].antigravityThirdPartyWeek};
+                        for (size_t m = 0; m < windows.size(); ++m) {
+                            // Anthropic's extra budget, Copilot's AI credits and OpenCode Go's
+                            // monthly; OpenAI's user-chosen credit ceiling is not a historical quota.
+                            if (m == 3 && sample.provider != 1 && sample.provider != 4 && sample.provider != 5) {
+                                continue;
+                            }
+                            // Only a reported window is recorded. Readers place a calendar-month
+                            // reading by the record's time (HistoryCalendarMonth), so one whose month
+                            // ended before that time (a poll across the month's end) is left out.
+                            const bool calendar = windows[m]->calendarMonth;
+                            if (calendar && sample.timeMs >= windows[m]->resetUnixMs) continue;
+                            sample.meters[m] = {windows[m]->pct, calendar ? 0 : windows[m]->resetUnixMs,
+                                                calendar ? 0 : windows[m]->windowDurationMs};
                         }
-                        // Only a reported window is recorded. Readers place a calendar-month
-                        // reading by the record's time (HistoryCalendarMonth), so one whose month
-                        // ended before that time (a poll across the month's end) is left out.
-                        const bool calendar = windows[m]->calendarMonth;
-                        if (calendar && sample.timeMs >= windows[m]->resetUnixMs) continue;
-                        sample.meters[m] = {windows[m]->pct, calendar ? 0 : windows[m]->resetUnixMs,
-                                            calendar ? 0 : windows[m]->windowDurationMs};
-                    }
-                    if (const WindowUsage& extra = results[i].extraUsage; sample.provider == 1) {
-                        // Its dollars, under the same rule.
-                        if (!extra.calendarMonth) {
-                            sample.meters[6] = {results[i].extraUsedAmount, extra.resetUnixMs, 0};
-                        } else if (sample.timeMs < extra.resetUnixMs) {
-                            sample.meters[6].value = results[i].extraUsedAmount;
+                        if (const WindowUsage& extra = results[i].extraUsage; sample.provider == 1) {
+                            // Its dollars, under the same rule.
+                            if (!extra.calendarMonth) {
+                                sample.meters[6] = {results[i].extraUsedAmount, extra.resetUnixMs, 0};
+                            } else if (sample.timeMs < extra.resetUnixMs) {
+                                sample.meters[6].value = results[i].extraUsedAmount;
+                            }
+                        } else if (sample.provider == 2 && !results[i].creditsUnlimited) {
+                            sample.meters[7].value = results[i].creditsBalance;
                         }
-                    } else if (sample.provider == 2 && !results[i].creditsUnlimited) {
-                        sample.meters[7].value = results[i].creditsBalance;
                     }
+                    historyBatch.push_back(sample);
                 }
-                historyBatch.push_back(sample);
             }
             // A rate limit that names no wait waits longer with each one in a row
             // (RateLimitWaitSeconds). Refreshes are refused for 15 minutes of that at most: a
@@ -748,10 +789,14 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                 std::vector<bool> oldResultUsed(results.size(), false);
                 // A dropped reading replaces nothing: what is published for its identity now (none
                 // after a sign-in change, a renamed account's own after renames back) stays.
+                const size_t currentAgCount = CountAntigravityAccounts(currentAccounts);
                 for (size_t i = 0; i < currentAccounts.size(); i++) {
                     bool matched = false;
                     for (size_t j = 0; j < accounts.size() && j < results.size(); j++) {
-                        if (!oldResultUsed[j] && !dropped[j] &&
+                        bool sameBinding = currentAccounts[i].provider != L"antigravity" ||
+                                           (accounts[j].boundAccountHash == currentAccounts[i].boundAccountHash &&
+                                            (antigravityCount >= 2) == (currentAgCount >= 2));
+                        if (!oldResultUsed[j] && !dropped[j] && sameBinding &&
                             AccountIdentityHash(accounts[j]) ==
                                 AccountIdentityHash(currentAccounts[i])) {
                             remappedResults[i] = results[j];
@@ -778,16 +823,17 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
         }
         // Admission is fenced against settings edits and Clear history. Never store a
         // carried-forward result or let a settings refresh manufacture a sample.
-        AppendHistory(historyBatch, historyEpoch, settingsGeneration);
-        // Flyout burn-up curves from local history: the accounts recorded this round, or every
-        // recorded account after an invalidation or once recording starts here.
+        const std::vector<uint64_t> admittedIds = AppendHistory(historyBatch, historyEpoch, settingsGeneration);
+        // Flyout burn-up curves from local history: only accounts admitted this round (skipping
+        // deduplicated inactive markers), or every recorded account after an invalidation or once
+        // recording starts here.
         bool curvesPublished = false;
         if (historyEnabled) {
             bool rebuildAll = rebuildAllCurves || !curvesRecording;
             std::vector<bool> rebuild(accounts.size(), rebuildAll);
-            for (const auto& sample : historyBatch) {
+            for (uint64_t accountId : admittedIds) {
                 for (size_t i = 0; i < accounts.size(); i++) {
-                    if (accounts[i].historyId == sample.accountId) rebuild[i] = true;
+                    if (accounts[i].historyId == accountId) rebuild[i] = true;
                 }
             }
             if (std::find(rebuild.begin(), rebuild.end(), true) != rebuild.end()) {
@@ -890,6 +936,11 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
         if (statusDueTick) {
             ULONGLONG tick = GetTickCount64();
             waitMs = (DWORD)std::min<ULONGLONG>(waitMs, statusDueTick > tick ? statusDueTick - tick : 0);
+        }
+        // Serve a new Antigravity Bind probe requested while this round was running immediately.
+        if (g_antigravityProbeRequestedGen.load(std::memory_order_acquire) >
+            g_antigravityProbeCompletedGen.load(std::memory_order_acquire)) {
+            waitMs = 0;
         }
 
         HANDLE handles[2] = {g_stopEvent, g_refreshEvent};

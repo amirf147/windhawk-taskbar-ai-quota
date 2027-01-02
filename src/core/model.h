@@ -46,6 +46,19 @@ struct AntigravityActiveSession {
     bool operator==(const AntigravityActiveSession&) const = default;
 };
 
+enum class AntigravityQuotaSource : uint8_t {
+    Summary,
+    UserStatus,
+};
+
+// Local Antigravity server precedence within one appDataDir profile: desktop language_server* is
+// authoritative over lagging CLI daemons (agy.exe) and IDE extension servers.
+enum class AntigravityServerTier : uint8_t {
+    DesktopLanguageServer = 1,
+    Cli = 2,
+    IdeExtension = 3,
+};
+
 // Canonical Antigravity email normalization: trim ASCII whitespace and ASCII-lowercase.
 [[maybe_unused]] static std::wstring NormalizeAntigravityEmail(std::wstring_view email) {
     auto isAsciiSpace = [](wchar_t c) {
@@ -103,6 +116,11 @@ struct AntigravityActiveSession {
         if (!((c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'f'))) return false;
     }
     return true;
+}
+
+[[maybe_unused]] static size_t CountAntigravityAccounts(const std::vector<AccountConfig>& accounts) {
+    return size_t(std::count_if(accounts.begin(), accounts.end(),
+                                [](const AccountConfig& a) { return a.provider == L"antigravity"; }));
 }
 
 enum class TaskbarMonitorMode {
@@ -626,6 +644,77 @@ struct AccountData {
     bool stale = true;
     bool needsLogin = false;  // Sign-in required; left-click signs in instead of refreshing.
 };
+
+// One signed-in local Antigravity account reading produced by a fetch round.
+struct AntigravitySessionReading {
+    std::wstring accountHash;  // 64 lowercase hex chars
+    std::wstring emailHint;    // Redacted display hint
+    AccountData data;          // Fresh quota reading (stale = false)
+    AntigravityQuotaSource quotaSource = AntigravityQuotaSource::Summary;
+    AntigravityServerTier tier = AntigravityServerTier::DesktopLanguageServer;
+};
+
+// Aggregated result of polling all local Antigravity servers once for a fetch round.
+struct AntigravityRoundSnapshot {
+    bool foundAnyServer = false;
+    bool anySignedOutServer = false;
+    bool anyWarmupServer = false;
+    std::vector<AntigravitySessionReading> sessions;  // Ordered by highest precedence first
+    AccountError fallbackError;
+};
+
+// Dispatches a local Antigravity round snapshot to one configured Antigravity account entry.
+// Preserves prior readings on stale/inactive states and keeps needsLogin = false so tile clicks
+// refresh rather than opening an OAuth flow. Pure.
+[[maybe_unused]] static void ApplyAntigravityRoundSnapshot(const AccountConfig& acc, size_t antigravityCount,
+                                                           const AntigravityRoundSnapshot& round,
+                                                           AccountData* d) {
+    d->error = {};
+    d->retryDeadlineMs = 0;
+    d->needsLogin = false;
+
+    if (antigravityCount >= 2 && acc.boundAccountHash.empty()) {
+        d->stale = true;
+        d->error = {AccountErrorCode::AntigravityNotBound, {}};
+        return;
+    }
+
+    const AntigravitySessionReading* matched = nullptr;
+    if (!acc.boundAccountHash.empty()) {
+        for (const AntigravitySessionReading& session : round.sessions) {
+            if (session.accountHash == acc.boundAccountHash) {
+                matched = &session;
+                break;
+            }
+        }
+    } else if (!round.sessions.empty()) {
+        // Backward-compatible single unbound entry: match the highest-precedence active session.
+        matched = &round.sessions.front();
+    }
+
+    if (matched) {
+        AccountData fresh = matched->data;
+        fresh.stale = false;
+        fresh.needsLogin = false;
+        fresh.error = {};
+        fresh.retryDeadlineMs = 0;
+        *d = std::move(fresh);
+        return;
+    }
+
+    d->stale = true;
+    if (!round.sessions.empty()) {
+        d->error = {AccountErrorCode::AntigravityNotActive, {}};
+    } else if (round.anySignedOutServer) {
+        d->error = {AccountErrorCode::AntigravityNotSignedIn, {}};
+    } else if (round.fallbackError) {
+        d->error = round.fallbackError;
+    } else if (round.foundAnyServer) {
+        d->error = {AccountErrorCode::AntigravityUnavailable, {}};
+    } else {
+        d->error = {AccountErrorCode::AntigravityNotRunning, {}};
+    }
+}
 
 // An account's usage where one number stands for it (the Accounts list, the taskbar menu's Show
 // on taskbar entries): its weekly quota; its Fable or Argon weekly while that one is on the

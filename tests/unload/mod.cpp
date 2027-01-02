@@ -268,24 +268,51 @@ static TestApi g_testApi{
             return;
         }
         Settings settings;
-        for (PCWSTR provider : {L"anthropic", L"openai", L"copilot", L"opencode", L"antigravity"}) {
-            if (only && wcscmp(provider, only) != 0) continue;
-            settings.accounts.push_back({provider, L"Test"});
-            if (settings.accounts.back().provider == L"antigravity") continue;
-            StoredToken token;
-            token.accessToken = L"made-up";
-            // One account has to renew its sign-in first.
-            if (settings.accounts.back().provider == L"openai") {
-                token.refreshToken = L"made-up";
-                token.expiresMs = 1;
+        const bool multiAntigravity = only && wcscmp(only, L"antigravity-multi") == 0;
+        if (multiAntigravity) {
+            AccountConfig first{L"antigravity", L"G1"};
+            first.historyId = 0x101;
+            first.boundAccountHash = std::wstring(64, L'a');
+            first.boundAccountHint = L"a***a@example.com";
+            AccountConfig second{L"antigravity", L"G2"};
+            second.historyId = 0x102;
+            second.boundAccountHash = std::wstring(64, L'b');
+            second.boundAccountHint = L"b***b@example.com";
+            settings.accounts.push_back(std::move(first));
+            settings.accounts.push_back(std::move(second));
+            WriteAntigravityBindings(settings);
+        } else {
+            for (PCWSTR provider : {L"anthropic", L"openai", L"copilot", L"opencode", L"antigravity"}) {
+                if (only && wcscmp(provider, only) != 0) continue;
+                settings.accounts.push_back({provider, L"Test"});
+                if (settings.accounts.back().provider == L"antigravity") continue;
+                StoredToken token;
+                token.accessToken = L"made-up";
+                // One account has to renew its sign-in first.
+                if (settings.accounts.back().provider == L"openai") {
+                    token.refreshToken = L"made-up";
+                    token.expiresMs = 1;
+                }
+                SaveStoredToken(AccountIdentityHash(settings.accounts.back()), token);
             }
-            SaveStoredToken(AccountIdentityHash(settings.accounts.back()), token);
         }
         const std::wstring json = SerializeSettings(settings);
         Wh_SetStringValue(kSettingsStorageKey, json.c_str());
         Wh_SetIntValue(kSettingsLengthStorageKey, int(json.size()));
-        // Its local server is known already: the user's processes aren't searched for it.
-        g_antigravityCachedInfo = {.port = 1, .secure = false, .csrfToken = L"made-up"};
+        // Its local server(s) are known already: the user's processes aren't searched for them.
+        g_antigravityCachedServers.clear();
+        if (multiAntigravity) {
+            g_antigravityCachedServers.push_back(
+                {.pid = 0, .port = 1, .secure = false, .csrfToken = L"made-up",
+                 .appDataDir = L"antigravity-a", .tier = AntigravityServerTier::DesktopLanguageServer});
+            g_antigravityCachedServers.push_back(
+                {.pid = 0, .port = 2, .secure = false, .csrfToken = L"made-up",
+                 .appDataDir = L"antigravity-b", .tier = AntigravityServerTier::DesktopLanguageServer});
+        } else {
+            g_antigravityCachedServers.push_back(
+                {.pid = 0, .port = 1, .secure = false, .csrfToken = L"made-up",
+                 .appDataDir = L"antigravity", .tier = AntigravityServerTier::DesktopLanguageServer});
+        }
     },
     .init = [] { return Wh_ModInit(); },
     .afterInit = [] { Wh_ModAfterInit(); },
