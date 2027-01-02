@@ -4,9 +4,10 @@
 // (the usage history journal and the notifications' icon). Also the HKCU key older versions kept
 // the preferences in: readers fall back to it until the taskbar's process moves them.
 
-// The Windhawk value names of this user's preferences, each completed by the SID.
+// The Windhawk value names of this user's preferences and bindings, each completed by the SID.
 static constexpr PCWSTR kConsentValuePrefix = L"recordHistory_";
 static constexpr PCWSTR kLanguageValuePrefix = L"language_";
+static constexpr PCWSTR kAntigravityBindingsValuePrefix = L"antigravityBindings_";
 
 // Where older versions kept them, as RecordHistory (DWORD, missing: on) and Language (a tag).
 static constexpr PCWSTR kLegacyUserRegistryParent = L"Software\\Windhawk\\TaskbarAIQuota";

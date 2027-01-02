@@ -39,6 +39,29 @@ static bool NormalizeSettings(Settings* s) {
         a.tileText.erase(0, a.tileText.find_first_not_of(L" \t\r\n"));
         if (a.tileText.size() > 4) a.tileText.resize(IS_HIGH_SURROGATE(a.tileText[3]) ? 3 : 4);
         a.tileText.erase(a.tileText.find_last_not_of(L" \t\r\n") + 1);
+        // Antigravity binding: valid 64-hex hash only; hint trimmed and capped at 64 UTF-16 units.
+        if (a.provider != L"antigravity" || !IsValidAntigravityAccountHash(a.boundAccountHash)) {
+            a.boundAccountHash.clear();
+            a.boundAccountHint.clear();
+        } else {
+            size_t first = a.boundAccountHint.find_first_not_of(L" \t\r\n");
+            if (first == std::wstring::npos) {
+                a.boundAccountHint.clear();
+            } else {
+                a.boundAccountHint.erase(0, first);
+                a.boundAccountHint.erase(a.boundAccountHint.find_last_not_of(L" \t\r\n") + 1);
+                if (a.boundAccountHint.size() > 64) {
+                    a.boundAccountHint.resize(IS_HIGH_SURROGATE(a.boundAccountHint[63]) ? 63 : 64);
+                }
+            }
+            bool duplicateBinding = std::any_of(accounts.begin(), accounts.end(), [&](const AccountConfig& existing) {
+                return existing.provider == L"antigravity" && existing.boundAccountHash == a.boundAccountHash;
+            });
+            if (duplicateBinding) {
+                a.boundAccountHash.clear();
+                a.boundAccountHint.clear();
+            }
+        }
         bool duplicate = std::any_of(accounts.begin(), accounts.end(),
             [&](const AccountConfig& existing) {
                 return existing.provider == a.provider && existing.label == a.label;
@@ -925,9 +948,118 @@ static bool LoadLegacySettings(Settings* out) {
     return true;
 }
 
+static size_t CountAntigravityAccounts(const std::vector<AccountConfig>& accounts) {
+    return size_t(std::count_if(accounts.begin(), accounts.end(),
+                                [](const AccountConfig& a) { return a.provider == L"antigravity"; }));
+}
+
+static bool AntigravityBindingInvalidated(const AccountConfig& oldAccount, size_t oldAgCount,
+                                         const AccountConfig& newAccount, size_t newAgCount) {
+    if (oldAccount.provider != L"antigravity" || newAccount.provider != L"antigravity") return false;
+    if (oldAccount.boundAccountHash == newAccount.boundAccountHash) return false;
+    // Unbinding the sole Antigravity entry keeps it matching the same active local session.
+    if (!oldAccount.boundAccountHash.empty() && newAccount.boundAccountHash.empty() &&
+        oldAgCount == 1 && newAgCount == 1) {
+        return false;
+    }
+    return true;
+}
+
+static std::wstring AntigravityBindingHistoryKey(uint64_t historyId) {
+    wchar_t buf[17];
+    swprintf(buf, ARRAYSIZE(buf), L"%016llx", (unsigned long long)historyId);
+    return buf;
+}
+
+static std::map<uint64_t, std::pair<std::wstring, std::wstring>> AntigravityBindingsSnapshot(const Settings& s) {
+    std::map<uint64_t, std::pair<std::wstring, std::wstring>> out;
+    for (const AccountConfig& a : s.accounts) {
+        if (a.provider == L"antigravity" && a.historyId && IsValidAntigravityAccountHash(a.boundAccountHash)) {
+            out[a.historyId] = {a.boundAccountHash, a.boundAccountHint};
+        }
+    }
+    return out;
+}
+
+// Hydrates this Windows user's DPAPI-encrypted Antigravity account bindings (antigravityBindings_<SID>)
+// onto matching Antigravity accounts by historyId. Missing or unreadable values leave accounts unbound.
+static void ReadAntigravityBindings(Settings* s) {
+    if (!s || CountAntigravityAccounts(s->accounts) == 0) return;
+    const std::wstring sid = CurrentUserSid();
+    if (sid.empty()) return;
+    const std::wstring key = kAntigravityBindingsValuePrefix + sid;
+    std::vector<wchar_t> buf(16384);
+    Wh_GetStringValue(key.c_str(), buf.data(), buf.size());
+    std::wstring stored = buf.data();
+    if (stored.empty()) return;
+
+    std::string plain = DpapiUnprotect(WideToUtf8(stored));
+    if (plain.empty()) return;
+    try {
+        JsonObject root = JsonObject::Parse(Utf8ToWide(plain));
+        if ((int)GetNum(root, L"v", 0) != 1) return;
+        JsonObject bindings = GetObj(root, L"b");
+        if (!bindings) return;
+        for (AccountConfig& a : s->accounts) {
+            if (a.provider != L"antigravity" || !a.historyId) continue;
+            JsonObject entry = GetObj(bindings, AntigravityBindingHistoryKey(a.historyId).c_str());
+            if (!entry) continue;
+            std::wstring hash = GetStr(entry, L"h");
+            if (!IsValidAntigravityAccountHash(hash)) continue;
+            a.boundAccountHash = std::move(hash);
+            a.boundAccountHint = GetStr(entry, L"m");
+        }
+    } catch (...) {
+        Wh_Log(L"Could not parse stored Antigravity bindings");
+    }
+}
+
+// Persists this Windows user's Antigravity account bindings under UserPreferencesLock, DPAPI-encrypted.
+// Deletes the Windhawk value when no Antigravity account is bound.
+static bool WriteAntigravityBindings(const Settings& s) {
+    const std::wstring sid = CurrentUserSid();
+    if (sid.empty()) return false;
+    UserPreferencesLock lock(sid);
+    if (!lock.held) return false;
+    const std::wstring key = kAntigravityBindingsValuePrefix + sid;
+    auto bindings = AntigravityBindingsSnapshot(s);
+    if (bindings.empty()) {
+        Wh_DeleteValue(key.c_str());
+        std::vector<wchar_t> check(16384);
+        Wh_GetStringValue(key.c_str(), check.data(), check.size());
+        return !check[0];
+    }
+    std::wstring json;
+    try {
+        JsonObject root;
+        root.SetNamedValue(L"v", JsonValue::CreateNumberValue(1));
+        JsonObject map;
+        for (const auto& [historyId, binding] : bindings) {
+            JsonObject entry;
+            entry.SetNamedValue(L"h", JsonValue::CreateStringValue(winrt::hstring(binding.first)));
+            entry.SetNamedValue(L"m", JsonValue::CreateStringValue(winrt::hstring(binding.second)));
+            map.SetNamedValue(winrt::hstring(AntigravityBindingHistoryKey(historyId)), entry.as<IJsonValue>());
+        }
+        root.SetNamedValue(L"b", map.as<IJsonValue>());
+        json = root.Stringify().c_str();
+    } catch (...) {
+        return false;
+    }
+    std::string b64 = DpapiProtect(WideToUtf8(json));
+    if (b64.empty()) return false;
+    std::wstring stored = Utf8ToWide(b64);
+    if (stored.size() >= 16383) {
+        Wh_Log(L"Antigravity binding save failed: %zu characters is over the storage limit", stored.size());
+        return false;
+    }
+    return Wh_SetStringValue(key.c_str(), stored.c_str());
+}
+
 static void PublishSettings(Settings s, uint64_t oldIdentity, uint64_t newIdentity) {
     std::lock_guard<std::mutex> lk(g_settingsMutex);
     std::lock_guard<std::mutex> lk2(g_dataMutex);
+    const size_t oldAgCount = CountAntigravityAccounts(g_settings.accounts);
+    const size_t newAgCount = CountAntigravityAccounts(s.accounts);
     bool historyBoundary = s.historyEnabled != g_settings.historyEnabled ||
                            s.hiddenPollMinutes != g_settings.hiddenPollMinutes ||
                            s.pollMinutes != g_settings.pollMinutes;
@@ -935,11 +1067,12 @@ static void PublishSettings(Settings s, uint64_t oldIdentity, uint64_t newIdenti
         auto previous = std::find_if(g_settings.accounts.begin(), g_settings.accounts.end(),
             [&](const AccountConfig& old) { return account.historyId && old.historyId == account.historyId; });
         if (previous != g_settings.accounts.end() &&
-            (account.recordHistory != previous->recordHistory || account.hidden != previous->hidden)) {
+            (account.recordHistory != previous->recordHistory || account.hidden != previous->hidden ||
+             AntigravityBindingInvalidated(*previous, oldAgCount, account, newAgCount))) {
             historyBoundary = true;
         }
     }
-    // Appearance edits/renames don't break graphs; recording and polling changes do.
+    // Appearance edits/renames don't break graphs; recording, polling and binding changes do.
     if (historyBoundary) ++g_historyContinuityGeneration;
     // Burn-up curves follow what may be charted: consent, retention, and each history ID's
     // presence, provider and recording. Callers then update the UI and wake the fetch thread
@@ -969,9 +1102,11 @@ static void PublishSettings(Settings s, uint64_t oldIdentity, uint64_t newIdenti
             bool renamedAccount = oldIdentity != newIdentity &&
                                   oldHash == oldIdentity && newHash == newIdentity;
             if (oldHash == newHash || renamedAccount) {
-                newData[i] = g_data[j];
-                if (renamedAccount) newData[i].retryDeadlineMs = 0;
-                ApplyCreditsMax(s.accounts[i], &newData[i]);
+                if (!AntigravityBindingInvalidated(g_settings.accounts[j], oldAgCount, s.accounts[i], newAgCount)) {
+                    newData[i] = g_data[j];
+                    if (renamedAccount) newData[i].retryDeadlineMs = 0;
+                    ApplyCreditsMax(s.accounts[i], &newData[i]);
+                }
                 oldDataUsed[j] = true;
                 break;
             }
@@ -1025,15 +1160,23 @@ static SettingsApplyResult ApplyOwnedSettings(Settings s, uint64_t oldIdentity =
     // An ID-generation failure may disable runtime recording, but is not a consent edit.
     if (consentChanged && s.historyEnabled != requestedHistoryEnabled) return SettingsApplyResult::Failed;
     if (s == previous) return SettingsApplyResult::Unchanged;
-    Settings sharedPrevious = previous;
-    sharedPrevious.historyEnabled = s.historyEnabled;
-    sharedPrevious.language = s.language;
+    auto stripPerUser = [](Settings copy) {
+        copy.historyEnabled = false;
+        copy.language.clear();
+        for (AccountConfig& a : copy.accounts) {
+            a.boundAccountHash.clear();
+            a.boundAccountHint.clear();
+        }
+        return copy;
+    };
+    const bool sharedChanged = stripPerUser(s) != stripPerUser(previous);
+    const bool bindingsChanged = AntigravityBindingsSnapshot(s) != AntigravityBindingsSnapshot(previous);
     // Stored settings the load couldn't read: the first shared save replaces them only once that
     // is allowed (each load's recovery), and per-user-only edits save nothing shared until then.
     // Settings a load found missing that are there now count as unread (StoredSettingsStillMissing).
-    if (s != sharedPrevious || g_historyIdsPendingSave) StoredSettingsStillMissing();
+    if (sharedChanged || g_historyIdsPendingSave) StoredSettingsStillMissing();
     const bool loadError = g_settingsLoadError, replaceAllowed = g_settingsReplaceAllowed;
-    const bool saveShared = s != sharedPrevious || g_historyIdsPendingSave || (loadError && replaceAllowed);
+    const bool saveShared = sharedChanged || g_historyIdsPendingSave || (loadError && replaceAllowed);
     if (saveShared && loadError && !replaceAllowed) {
         Wh_Log(L"Settings not saved: replacing the unreadable stored settings needs confirmation");
         if (replaceBlocked) *replaceBlocked = true;
@@ -1049,9 +1192,13 @@ static SettingsApplyResult ApplyOwnedSettings(Settings s, uint64_t oldIdentity =
     // saved. Preference writes take no history locks; each waits at most 2 s for the per-user
     // preferences lock another Explorer process may hold.
     const bool languageSaved = !languageChanged || WriteLanguagePreference(s.language);
-    if (!languageSaved || (consentChanged && !WriteHistoryConsent(s.historyEnabled))) {
+    const bool bindingsSaved = languageSaved && (!bindingsChanged || WriteAntigravityBindings(s));
+    if (!bindingsSaved || (consentChanged && !WriteHistoryConsent(s.historyEnabled))) {
+        if (bindingsChanged && bindingsSaved && !WriteAntigravityBindings(previous)) {
+            Wh_Log(L"Per-user save failed and Antigravity binding rollback failed");
+        }
         if (languageChanged && languageSaved && !WriteLanguagePreference(previous.language)) {
-            Wh_Log(L"Consent save failed and language rollback failed; the stored language differs until changed");
+            Wh_Log(L"Per-user save failed and language rollback failed; the stored language differs until changed");
         }
         if (saveShared && !SaveOwnedSettings(previous)) {
             Wh_Log(L"Per-user save failed and shared settings rollback failed; runtime settings unchanged");
@@ -1161,6 +1308,8 @@ static void LoadSettings() {
         g_settingsReplaceAllowed = backedUp && readWhole;
         if (!g_settingsReplaceAllowed) Wh_Log(L"Stored settings are kept until replacing them is confirmed");
     }
+    ReadAntigravityBindings(&s);
+    NormalizeSettings(&s);
     PublishSettings(std::move(s));
     if (apartmentInitialized) winrt::uninit_apartment();
 }

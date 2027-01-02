@@ -1952,6 +1952,53 @@ static void RunAccountTests() {
         CHECK(summary(copilot).pct == 44 && summary(copilot, kNow + 60 * kMinute).pct < 0);
     });
 
+    Run("Antigravity identity helpers, quiet state and window reset expiration", [] {
+        CHECK_TEXT(NormalizeAntigravityEmail(L"  Alice.Dev+1@Example.COM \t\r\n"), L"alice.dev+1@example.com");
+        CHECK_TEXT(NormalizeAntigravityEmail(L"   \t\n "), L"");
+        CHECK_TEXT(MaskAntigravityEmail(L" Alice@Example.COM "), L"a***e@example.com");
+        CHECK_TEXT(MaskAntigravityEmail(L"ab@example.com"), L"a***@example.com");
+        CHECK_TEXT(MaskAntigravityEmail(L"a@example.com"), L"*@example.com");
+        CHECK_TEXT(MaskAntigravityEmail(L"abcdef"), L"a***f");
+        CHECK_TEXT(MaskAntigravityEmail(L"ab"), L"***");
+        CHECK_TEXT(MaskAntigravityEmail(L"   "), L"");
+        // Over 64 UTF-16 units: capped at 64, and at 63 when unit 63 is a high surrogate.
+        std::wstring longDomain(70, L'x');
+        std::wstring capped = MaskAntigravityEmail(L"alice@" + longDomain);
+        CHECK(capped.size() == 64 && capped.starts_with(L"a***e@xxx"));
+        std::wstring surrogateDomain(57, L'x');
+        surrogateDomain.push_back(wchar_t(0xD83D));
+        surrogateDomain.push_back(wchar_t(0xDE00));
+        surrogateDomain += L"tail";
+        std::wstring cappedSurrogate = MaskAntigravityEmail(L"alice@" + surrogateDomain);
+        CHECK(cappedSurrogate.size() == 63);
+
+        const std::wstring validHash(64, L'a');
+        CHECK(IsValidAntigravityAccountHash(validHash));
+        CHECK(IsValidAntigravityAccountHash(L"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
+        CHECK(!IsValidAntigravityAccountHash(L""));
+        CHECK(!IsValidAntigravityAccountHash(std::wstring(63, L'a')));
+        CHECK(!IsValidAntigravityAccountHash(std::wstring(65, L'a')));
+        CHECK(!IsValidAntigravityAccountHash(L"A" + std::wstring(63, L'a')));
+        CHECK(!IsValidAntigravityAccountHash(L"g" + std::wstring(63, L'a')));
+
+        CHECK(IsQuietAccountState(AccountErrorCode::AntigravityNotActive));
+        for (AccountErrorCode code : {AccountErrorCode::None, AccountErrorCode::AntigravityNotRunning,
+                                      AccountErrorCode::AntigravityUnavailable, AccountErrorCode::AntigravityNotSignedIn,
+                                      AccountErrorCode::AntigravityNotBound, AccountErrorCode::Network,
+                                      AccountErrorCode::NotSignedIn}) {
+            CHECK(!IsQuietAccountState(code));
+        }
+
+        WindowUsage wu{50, kNow + 10 * kMinute, kFiveHours};
+        CHECK(!WindowUsageResetPassed(wu, kNow, kNow + 10 * kMinute - 1));
+        CHECK(WindowUsageResetPassed(wu, kNow, kNow + 10 * kMinute));
+        CHECK(WindowUsageResetPassed(wu, kNow, kNow + 11 * kMinute));
+        // Unknown reset or one not after lastSuccessMs never counts as passed.
+        CHECK(!WindowUsageResetPassed({50, 0, kFiveHours}, kNow, kNow + 10 * kMinute));
+        CHECK(!WindowUsageResetPassed({50, kNow, kFiveHours}, kNow, kNow + 10 * kMinute));
+        CHECK(!WindowUsageResetPassed({50, kNow - 1, kFiveHours}, kNow, kNow + 10 * kMinute));
+    });
+
     Run("warning mark, label and identity dimming", [] {
         auto meters = [](bool stale, std::wstring error, bool warning = true) {
             AccountData data = Fresh({10, -1, -1, -1});

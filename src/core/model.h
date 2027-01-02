@@ -28,9 +28,82 @@ struct AccountConfig {
     bool hidden = false;  // Runtime show/hide toggle (right-click menu), persisted in mod storage.
     bool recordHistory = true;  // Still requires the global history opt-in.
     uint64_t historyId = 0;  // Independent of the provider+label auth identity.
+    // Antigravity only, persisted per Windows user in DPAPI-encrypted antigravityBindings_<SID>
+    // (never in machine-shared settings_v1): 64 lowercase hex chars of domain-separated SHA-256
+    // over normalized userStatus.email (empty: unbound) and a redacted display hint.
+    std::wstring boundAccountHash;
+    std::wstring boundAccountHint;
 
     bool operator==(const AccountConfig&) const = default;
 };
+
+// A signed-in local Google Antigravity session observed on loopback.
+struct AntigravityActiveSession {
+    std::wstring accountHash;  // 64 lowercase hex chars
+    std::wstring emailHint;    // Redacted display hint (e.g. a***e@example.com)
+    std::wstring plan;         // Plan/tier name when reported
+
+    bool operator==(const AntigravityActiveSession&) const = default;
+};
+
+// Canonical Antigravity email normalization: trim ASCII whitespace and ASCII-lowercase.
+[[maybe_unused]] static std::wstring NormalizeAntigravityEmail(std::wstring_view email) {
+    auto isAsciiSpace = [](wchar_t c) {
+        return c == L' ' || c == L'\t' || c == L'\r' || c == L'\n' || c == L'\f' || c == L'\v';
+    };
+    while (!email.empty() && isAsciiSpace(email.front())) email.remove_prefix(1);
+    while (!email.empty() && isAsciiSpace(email.back())) email.remove_suffix(1);
+    std::wstring out;
+    out.reserve(email.size());
+    for (wchar_t c : email) {
+        out.push_back(c >= L'A' && c <= L'Z' ? wchar_t(c - L'A' + L'a') : c);
+    }
+    return out;
+}
+
+// Redacted display hint for a Google email (e.g. "a***e@example.com"), capped at 64 UTF-16 units
+// without splitting a surrogate pair. Never returns the raw email address.
+[[maybe_unused]] static std::wstring MaskAntigravityEmail(std::wstring_view email) {
+    std::wstring normalized = NormalizeAntigravityEmail(email);
+    if (normalized.empty()) return {};
+    size_t at = normalized.find(L'@');
+    std::wstring masked;
+    if (at != std::wstring::npos && at > 0 && at + 1 < normalized.size()) {
+        std::wstring_view local(normalized.data(), at);
+        std::wstring_view domain(normalized.data() + at + 1, normalized.size() - at - 1);
+        if (local.size() <= 1) {
+            masked = L"*@";
+        } else if (local.size() == 2) {
+            masked.push_back(local.front());
+            masked += L"***@";
+        } else {
+            masked.push_back(local.front());
+            masked += L"***";
+            masked.push_back(local.back());
+            masked.push_back(L'@');
+        }
+        masked.append(domain.data(), domain.size());
+    } else if (normalized.size() >= 3) {
+        masked.push_back(normalized.front());
+        masked += L"***";
+        masked.push_back(normalized.back());
+    } else {
+        masked = L"***";
+    }
+    if (masked.size() > 64) {
+        masked.resize(masked[63] >= 0xD800 && masked[63] <= 0xDBFF ? 63 : 64);
+    }
+    return masked;
+}
+
+// True iff `hash` is 64 lowercase ASCII hexadecimal characters (SHA-256 hex digest).
+[[maybe_unused]] static bool IsValidAntigravityAccountHash(std::wstring_view hash) {
+    if (hash.size() != 64) return false;
+    for (wchar_t c : hash) {
+        if (!((c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'f'))) return false;
+    }
+    return true;
+}
 
 enum class TaskbarMonitorMode {
     Primary,
@@ -436,6 +509,9 @@ enum class AccountErrorCode : uint8_t {
     // Antigravity's local language server
     AntigravityNotRunning,
     AntigravityUnavailable,
+    AntigravityNotActive,
+    AntigravityNotSignedIn,
+    AntigravityNotBound,
     LanguageServerNetwork,
     LanguageServerHttp,  // `status`
     LanguageServerResponse,
@@ -469,6 +545,18 @@ struct AccountError {
     explicit operator bool() const { return code != AccountErrorCode::None; }
     bool operator==(const AccountError&) const = default;
 };
+
+// A non-alarming account state: keeps the last reading in stale grey without warning badges or
+// red error text (e.g. a bound Antigravity entry while another Google account is active locally).
+[[maybe_unused]] static bool IsQuietAccountState(AccountErrorCode code) {
+    return code == AccountErrorCode::AntigravityNotActive;
+}
+
+// True once a recorded reading's window reset time has passed since it was read.
+[[maybe_unused]] static bool WindowUsageResetPassed(const WindowUsage& usage, ULONGLONG lastSuccessMs,
+                                                    ULONGLONG now) {
+    return usage.resetUnixMs > lastSuccessMs && now >= usage.resetUnixMs;
+}
 
 // A note the details flyout shows about what a provider reported: Anthropic's extra usage without
 // a limit, OpenAI's credits without rate-limit windows, a GitHub Copilot plan without an
@@ -559,7 +647,7 @@ static AccountUsageSummary AccountUsageSummaryFor(const Settings& s, const Accou
                                summary.bar == kFableWeeklyBar ? data.fableWeek : data.winWeek;
     summary.stale = data.stale || !data.lastSuccessMs ||
                     now - data.lastSuccessMs > AccountStaleAfterMs(account, s.pollMinutes, s.hiddenPollMinutes);
-    bool reset = usage.resetUnixMs > data.lastSuccessMs && now >= usage.resetUnixMs;
+    bool reset = WindowUsageResetPassed(usage, data.lastSuccessMs, now);
     if (std::isfinite(usage.pct) && usage.pct >= 0 && !reset) {
         summary.pct = usage.pct;
         if (usage.resetUnixMs > now && usage.resetUnixMs > data.lastSuccessMs) summary.resetUnixMs = usage.resetUnixMs;

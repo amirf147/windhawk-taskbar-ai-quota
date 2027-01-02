@@ -68,6 +68,13 @@ static std::wstring AccountErrorText(const I18nLocale& locale, const AccountErro
             return I18nText(locale, TrCtx(L"account-error", L"Antigravity not running"));
         case AntigravityUnavailable:
             return I18nText(locale, TrCtx(L"account-error", L"Antigravity quota unavailable"));
+        case AntigravityNotActive:
+            return text(TrCtx(L"account-error", L"another Antigravity account is active"),
+                        TrCtx(L"account-error-alone", L"Another Antigravity account is active"));
+        case AntigravityNotSignedIn:
+            return I18nText(locale, TrCtx(L"account-error", L"Antigravity not signed in"));
+        case AntigravityNotBound:
+            return I18nText(locale, TrCtx(L"account-error", L"Antigravity account not bound"));
         case LanguageServerNetwork:
             return text(TrCtx(L"account-error", L"network error (language server)"),
                         TrCtx(L"account-error-alone", L"Network error (language server)"));

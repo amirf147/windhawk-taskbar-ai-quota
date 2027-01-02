@@ -628,6 +628,8 @@ static constexpr I18nEntry kI18nCatalogDe[] = {
     {L"", L"Amounts on extra usage and credits", L"Beträge für Zusatznutzung und Credits"},
     {L"", L"An account is no longer configured; its unsaved changes were dropped.",
      L"Ein Konto ist nicht mehr konfiguriert; seine nicht gespeicherten Änderungen wurden verworfen."},
+    {L"", L"Another Antigravity entry is already bound to that Google account.",
+     L"Ein anderer Antigravity-Eintrag ist bereits mit diesem Google-Konto verknüpft."},
     {L"", L"Another account of this provider uses this label.",
      L"Ein anderes Konto dieses Anbieters verwendet diese Bezeichnung."},
     {L"", L"Anthropic extra usage or OpenAI credits in the {key7d} chart’s top-left corner (bottom-left in Remaining "
@@ -1288,10 +1290,13 @@ static constexpr I18nEntry kI18nCatalogDe[] = {
      L"{exported} Enthält beide verstrichenen 7-Tage-Zeiträume."},
     {L"account-details", L"{provider} · {plan} · {state}", L"{provider} · {plan} · {state}"},
     {L"account-details", L"{provider} · {state}", L"{provider} · {state}"},
+    {L"account-error", L"Antigravity account not bound", L"Antigravity-Konto nicht verknüpft"},
     {L"account-error", L"Antigravity not running", L"Antigravity läuft nicht"},
+    {L"account-error", L"Antigravity not signed in", L"Antigravity nicht angemeldet"},
     {L"account-error", L"Antigravity quota unavailable", L"Antigravity: Kontingent nicht verfügbar"},
     {L"account-error", L"HTTP {status}", L"HTTP {status}"},
     {L"account-error", L"HTTP {status} from language server", L"HTTP {status} vom Sprachserver"},
+    {L"account-error", L"another Antigravity account is active", L"ein anderes Antigravity-Konto ist aktiv"},
     {L"account-error", L"could not save refreshed token", L"aktualisiertes Token konnte nicht gespeichert werden"},
     {L"account-error", L"failed to parse quota summary JSON",
      L"JSON der Kontingentübersicht konnte nicht gelesen werden"},
@@ -1322,6 +1327,7 @@ static constexpr I18nEntry kI18nCatalogDe[] = {
     {L"account-error", L"unexpected response format", L"unerwartetes Antwortformat"},
     {L"account-error", L"unexpected response format ({shape})", L"unerwartetes Antwortformat ({shape})"},
     {L"account-error", L"unexpected token response", L"unerwartete Token-Antwort"},
+    {L"account-error-alone", L"Another Antigravity account is active", L"Ein anderes Antigravity-Konto ist aktiv"},
     {L"account-error-alone", L"Could not save refreshed token",
      L"Aktualisiertes Token konnte nicht gespeichert werden"},
     {L"account-error-alone", L"Failed to parse quota summary JSON",
@@ -1971,6 +1977,8 @@ static constexpr I18nEntry kI18nCatalogEs[] = {
     {L"", L"Amounts on extra usage and credits", L"Importes en uso adicional y créditos"},
     {L"", L"An account is no longer configured; its unsaved changes were dropped.",
      L"Una cuenta ya no está configurada; se descartaron sus cambios sin guardar."},
+    {L"", L"Another Antigravity entry is already bound to that Google account.",
+     L"Otra entrada de Antigravity ya está vinculada a esa cuenta de Google."},
     {L"", L"Another account of this provider uses this label.", L"Otra cuenta de este proveedor ya usa esta etiqueta."},
     {L"", L"Anthropic extra usage or OpenAI credits in the {key7d} chart’s top-left corner (bottom-left in Remaining "
           L"mode), when selected for the account and reported: spent in Used mode, left in Remaining mode. Percent "
@@ -2614,10 +2622,13 @@ static constexpr I18nEntry kI18nCatalogEs[] = {
      L"{exported} Incluye los dos periodos de 7 días transcurridos."},
     {L"account-details", L"{provider} · {plan} · {state}", L"{provider} · {plan} · {state}"},
     {L"account-details", L"{provider} · {state}", L"{provider} · {state}"},
+    {L"account-error", L"Antigravity account not bound", L"Cuenta de Antigravity no vinculada"},
     {L"account-error", L"Antigravity not running", L"Antigravity no se está ejecutando"},
+    {L"account-error", L"Antigravity not signed in", L"Antigravity sin sesión iniciada"},
     {L"account-error", L"Antigravity quota unavailable", L"Antigravity: cuota no disponible"},
     {L"account-error", L"HTTP {status}", L"HTTP {status}"},
     {L"account-error", L"HTTP {status} from language server", L"HTTP {status} del servidor de lenguaje"},
+    {L"account-error", L"another Antigravity account is active", L"hay otra cuenta de Antigravity activa"},
     {L"account-error", L"could not save refreshed token", L"no se pudo guardar el token renovado"},
     {L"account-error", L"failed to parse quota summary JSON", L"no se pudo analizar el JSON del resumen de cuotas"},
     {L"account-error", L"failed to parse user status JSON", L"no se pudo analizar el JSON del estado del usuario"},
@@ -2646,6 +2657,7 @@ static constexpr I18nEntry kI18nCatalogEs[] = {
     {L"account-error", L"unexpected response format", L"formato de respuesta inesperado"},
     {L"account-error", L"unexpected response format ({shape})", L"formato de respuesta inesperado ({shape})"},
     {L"account-error", L"unexpected token response", L"respuesta de token inesperada"},
+    {L"account-error-alone", L"Another Antigravity account is active", L"Hay otra cuenta de Antigravity activa"},
     {L"account-error-alone", L"Could not save refreshed token", L"No se pudo guardar el token renovado"},
     {L"account-error-alone", L"Failed to parse quota summary JSON",
      L"No se pudo analizar el JSON del resumen de cuotas"},
@@ -3303,6 +3315,8 @@ static constexpr I18nEntry kI18nCatalogFr[] = {
     {L"", L"Amounts on extra usage and credits", L"Montants sur l’utilisation supplémentaire et les crédits"},
     {L"", L"An account is no longer configured; its unsaved changes were dropped.",
      L"Un compte n’est plus configuré\u202F; ses modifications non enregistrées ont été abandonnées."},
+    {L"", L"Another Antigravity entry is already bound to that Google account.",
+     L"Une autre entrée Antigravity est déjà liée à ce compte Google."},
     {L"", L"Another account of this provider uses this label.",
      L"Un autre compte de ce fournisseur utilise ce libellé."},
     {L"", L"Anthropic extra usage or OpenAI credits in the {key7d} chart’s top-left corner (bottom-left in Remaining "
@@ -3957,10 +3971,13 @@ static constexpr I18nEntry kI18nCatalogFr[] = {
      L"{exported} Comprend les deux périodes écoulées de 7\u00A0jours."},
     {L"account-details", L"{provider} · {plan} · {state}", L"{provider} · {plan} · {state}"},
     {L"account-details", L"{provider} · {state}", L"{provider} · {state}"},
+    {L"account-error", L"Antigravity account not bound", L"Compte Antigravity non lié"},
     {L"account-error", L"Antigravity not running", L"Antigravity n’est pas lancé"},
+    {L"account-error", L"Antigravity not signed in", L"Antigravity non connecté"},
     {L"account-error", L"Antigravity quota unavailable", L"Antigravity\u202F: quota indisponible"},
     {L"account-error", L"HTTP {status}", L"HTTP {status}"},
     {L"account-error", L"HTTP {status} from language server", L"HTTP {status} du serveur de langage"},
+    {L"account-error", L"another Antigravity account is active", L"un autre compte Antigravity est actif"},
     {L"account-error", L"could not save refreshed token", L"impossible d’enregistrer le jeton actualisé"},
     {L"account-error", L"failed to parse quota summary JSON", L"impossible d’analyser le JSON du résumé des quotas"},
     {L"account-error", L"failed to parse user status JSON", L"impossible d’analyser le JSON de l’état utilisateur"},
@@ -3989,6 +4006,7 @@ static constexpr I18nEntry kI18nCatalogFr[] = {
     {L"account-error", L"unexpected response format", L"format de réponse inattendu"},
     {L"account-error", L"unexpected response format ({shape})", L"format de réponse inattendu ({shape})"},
     {L"account-error", L"unexpected token response", L"réponse de jeton inattendue"},
+    {L"account-error-alone", L"Another Antigravity account is active", L"Un autre compte Antigravity est actif"},
     {L"account-error-alone", L"Could not save refreshed token", L"Impossible d’enregistrer le jeton actualisé"},
     {L"account-error-alone", L"Failed to parse quota summary JSON",
      L"Impossible d’analyser le JSON du résumé des quotas"},
@@ -4639,6 +4657,8 @@ static constexpr I18nEntry kI18nCatalogJa[] = {
     {L"", L"Amounts on extra usage and credits", L"追加使用量とクレジットの金額"},
     {L"", L"An account is no longer configured; its unsaved changes were dropped.",
      L"アカウントが構成から削除されたため、保存されていない変更は破棄されました。"},
+    {L"", L"Another Antigravity entry is already bound to that Google account.",
+     L"別の Antigravity エントリがすでにその Google アカウントに紐付けられています。"},
     {L"", L"Another account of this provider uses this label.", L"このプロバイダーの別のアカウントがこのラベルを使っています。"},
     {L"", L"Anthropic extra usage or OpenAI credits in the {key7d} chart’s top-left corner (bottom-left in Remaining "
           L"mode), when selected for the account and reported: spent in Used mode, left in Remaining mode. Percent "
@@ -5143,10 +5163,13 @@ static constexpr I18nEntry kI18nCatalogJa[] = {
     {L"", L"{exported} Includes both elapsed 7-day periods.", L"{exported}経過した 2 つの 7 日間を両方とも含みます。"},
     {L"account-details", L"{provider} · {plan} · {state}", L"{provider} · {plan} · {state}"},
     {L"account-details", L"{provider} · {state}", L"{provider} · {state}"},
+    {L"account-error", L"Antigravity account not bound", L"Antigravity アカウントが紐付けられていません"},
     {L"account-error", L"Antigravity not running", L"Antigravity が実行されていません"},
+    {L"account-error", L"Antigravity not signed in", L"Antigravity にサインインしていません"},
     {L"account-error", L"Antigravity quota unavailable", L"Antigravity のクォータを利用できません"},
     {L"account-error", L"HTTP {status}", L"HTTP {status}"},
     {L"account-error", L"HTTP {status} from language server", L"言語サーバーから HTTP {status}"},
+    {L"account-error", L"another Antigravity account is active", L"別の Antigravity アカウントがアクティブです"},
     {L"account-error", L"could not save refreshed token", L"更新したトークンを保存できませんでした"},
     {L"account-error", L"failed to parse quota summary JSON", L"クォータ概要の JSON を解析できませんでした"},
     {L"account-error", L"failed to parse user status JSON", L"ユーザー状態の JSON を解析できませんでした"},
@@ -5173,6 +5196,7 @@ static constexpr I18nEntry kI18nCatalogJa[] = {
     {L"account-error", L"unexpected response format", L"予期しない応答形式"},
     {L"account-error", L"unexpected response format ({shape})", L"予期しない応答形式 ({shape})"},
     {L"account-error", L"unexpected token response", L"予期しないトークン応答"},
+    {L"account-error-alone", L"Another Antigravity account is active", L"別の Antigravity アカウントがアクティブです"},
     {L"account-error-alone", L"Could not save refreshed token", L"更新したトークンを保存できませんでした"},
     {L"account-error-alone", L"Failed to parse quota summary JSON", L"クォータ概要の JSON を解析できませんでした"},
     {L"account-error-alone", L"Failed to parse user status JSON", L"ユーザー状態の JSON を解析できませんでした"},
@@ -5789,6 +5813,8 @@ static constexpr I18nEntry kI18nCatalogPtBr[] = {
     {L"", L"Amounts on extra usage and credits", L"Valores no uso adicional e nos créditos"},
     {L"", L"An account is no longer configured; its unsaved changes were dropped.",
      L"Uma conta não está mais configurada; as alterações não salvas dela foram descartadas."},
+    {L"", L"Another Antigravity entry is already bound to that Google account.",
+     L"Outra entrada do Antigravity já está vinculada a essa conta do Google."},
     {L"", L"Another account of this provider uses this label.", L"Outra conta deste provedor usa este rótulo."},
     {L"", L"Anthropic extra usage or OpenAI credits in the {key7d} chart’s top-left corner (bottom-left in Remaining "
           L"mode), when selected for the account and reported: spent in Used mode, left in Remaining mode. Percent "
@@ -6423,10 +6449,13 @@ static constexpr I18nEntry kI18nCatalogPtBr[] = {
      L"{exported} Inclui os dois períodos de 7 dias já decorridos."},
     {L"account-details", L"{provider} · {plan} · {state}", L"{provider} · {plan} · {state}"},
     {L"account-details", L"{provider} · {state}", L"{provider} · {state}"},
+    {L"account-error", L"Antigravity account not bound", L"Conta do Antigravity não vinculada"},
     {L"account-error", L"Antigravity not running", L"Antigravity não está em execução"},
+    {L"account-error", L"Antigravity not signed in", L"Antigravity sem sessão iniciada"},
     {L"account-error", L"Antigravity quota unavailable", L"Antigravity: cota indisponível"},
     {L"account-error", L"HTTP {status}", L"HTTP {status}"},
     {L"account-error", L"HTTP {status} from language server", L"HTTP {status} do servidor de linguagem"},
+    {L"account-error", L"another Antigravity account is active", L"outra conta do Antigravity está ativa"},
     {L"account-error", L"could not save refreshed token", L"não foi possível salvar o token renovado"},
     {L"account-error", L"failed to parse quota summary JSON", L"falha ao analisar o JSON do resumo de cotas"},
     {L"account-error", L"failed to parse user status JSON", L"falha ao analisar o JSON do status do usuário"},
@@ -6455,6 +6484,7 @@ static constexpr I18nEntry kI18nCatalogPtBr[] = {
     {L"account-error", L"unexpected response format", L"formato de resposta inesperado"},
     {L"account-error", L"unexpected response format ({shape})", L"formato de resposta inesperado ({shape})"},
     {L"account-error", L"unexpected token response", L"resposta de token inesperada"},
+    {L"account-error-alone", L"Another Antigravity account is active", L"Outra conta do Antigravity está ativa"},
     {L"account-error-alone", L"Could not save refreshed token", L"Não foi possível salvar o token renovado"},
     {L"account-error-alone", L"Failed to parse quota summary JSON", L"Falha ao analisar o JSON do resumo de cotas"},
     {L"account-error-alone", L"Failed to parse user status JSON", L"Falha ao analisar o JSON do status do usuário"},
@@ -7106,6 +7136,8 @@ static constexpr I18nEntry kI18nCatalogRu[] = {
     {L"", L"Amounts on extra usage and credits", L"Суммы для доп. использования и кредитов"},
     {L"", L"An account is no longer configured; its unsaved changes were dropped.",
      L"Аккаунт больше не настроен; его несохранённые изменения отменены."},
+    {L"", L"Another Antigravity entry is already bound to that Google account.",
+     L"Другая запись Antigravity уже привязана к этому аккаунту Google."},
     {L"", L"Another account of this provider uses this label.",
      L"Эту метку уже использует другой аккаунт этого поставщика."},
     {L"", L"Anthropic extra usage or OpenAI credits in the {key7d} chart’s top-left corner (bottom-left in Remaining "
@@ -7732,10 +7764,13 @@ static constexpr I18nEntry kI18nCatalogRu[] = {
     {L"", L"{exported} Includes both elapsed 7-day periods.", L"{exported} Включает оба прошедших 7-дневных периода."},
     {L"account-details", L"{provider} · {plan} · {state}", L"{provider} · {plan} · {state}"},
     {L"account-details", L"{provider} · {state}", L"{provider} · {state}"},
+    {L"account-error", L"Antigravity account not bound", L"Аккаунт Antigravity не привязан"},
     {L"account-error", L"Antigravity not running", L"Antigravity не запущен"},
+    {L"account-error", L"Antigravity not signed in", L"В Antigravity не выполнен вход"},
     {L"account-error", L"Antigravity quota unavailable", L"Antigravity: квота недоступна"},
     {L"account-error", L"HTTP {status}", L"HTTP {status}"},
     {L"account-error", L"HTTP {status} from language server", L"HTTP {status} от языкового сервера"},
+    {L"account-error", L"another Antigravity account is active", L"активен другой аккаунт Antigravity"},
     {L"account-error", L"could not save refreshed token", L"не удалось сохранить обновлённый токен"},
     {L"account-error", L"failed to parse quota summary JSON", L"не удалось разобрать JSON сводки квот"},
     {L"account-error", L"failed to parse user status JSON", L"не удалось разобрать JSON статуса пользователя"},
@@ -7763,6 +7798,7 @@ static constexpr I18nEntry kI18nCatalogRu[] = {
     {L"account-error", L"unexpected response format", L"неожиданный формат ответа"},
     {L"account-error", L"unexpected response format ({shape})", L"неожиданный формат ответа ({shape})"},
     {L"account-error", L"unexpected token response", L"неожиданный ответ на запрос токена"},
+    {L"account-error-alone", L"Another Antigravity account is active", L"Активен другой аккаунт Antigravity"},
     {L"account-error-alone", L"Could not save refreshed token", L"Не удалось сохранить обновлённый токен"},
     {L"account-error-alone", L"Failed to parse quota summary JSON", L"Не удалось разобрать JSON сводки квот"},
     {L"account-error-alone", L"Failed to parse user status JSON", L"Не удалось разобрать JSON статуса пользователя"},
@@ -8398,6 +8434,7 @@ static constexpr I18nEntry kI18nCatalogZhHans[] = {
     {L"", L"Also the level for threshold notifications.", L"也是阈值通知的触发级别。"},
     {L"", L"Amounts on extra usage and credits", L"额外用量和积分的金额"},
     {L"", L"An account is no longer configured; its unsaved changes were dropped.", L"某个账户已不再配置；其未保存的更改已被丢弃。"},
+    {L"", L"Another Antigravity entry is already bound to that Google account.", L"另一个 Antigravity 条目已绑定到该 Google 账号。"},
     {L"", L"Another account of this provider uses this label.", L"此提供商的另一个账户正在使用此标签。"},
     {L"", L"Anthropic extra usage or OpenAI credits in the {key7d} chart’s top-left corner (bottom-left in Remaining "
           L"mode), when selected for the account and reported: spent in Used mode, left in Remaining mode. Percent "
@@ -8882,10 +8919,13 @@ static constexpr I18nEntry kI18nCatalogZhHans[] = {
     {L"", L"{exported} Includes both elapsed 7-day periods.", L"{exported}包含两个已过去的 7 天时段。"},
     {L"account-details", L"{provider} · {plan} · {state}", L"{provider} · {plan} · {state}"},
     {L"account-details", L"{provider} · {state}", L"{provider} · {state}"},
+    {L"account-error", L"Antigravity account not bound", L"Antigravity 账号未绑定"},
     {L"account-error", L"Antigravity not running", L"Antigravity 未运行"},
+    {L"account-error", L"Antigravity not signed in", L"Antigravity 未登录"},
     {L"account-error", L"Antigravity quota unavailable", L"Antigravity 配额不可用"},
     {L"account-error", L"HTTP {status}", L"HTTP {status}"},
     {L"account-error", L"HTTP {status} from language server", L"语言服务器返回 HTTP {status}"},
+    {L"account-error", L"another Antigravity account is active", L"当前活跃的是另一个 Antigravity 账号"},
     {L"account-error", L"could not save refreshed token", L"无法保存刷新后的令牌"},
     {L"account-error", L"failed to parse quota summary JSON", L"无法解析配额摘要 JSON"},
     {L"account-error", L"failed to parse user status JSON", L"无法解析用户状态 JSON"},
@@ -8912,6 +8952,7 @@ static constexpr I18nEntry kI18nCatalogZhHans[] = {
     {L"account-error", L"unexpected response format", L"意外的响应格式"},
     {L"account-error", L"unexpected response format ({shape})", L"意外的响应格式（{shape}）"},
     {L"account-error", L"unexpected token response", L"意外的令牌响应"},
+    {L"account-error-alone", L"Another Antigravity account is active", L"当前活跃的是另一个 Antigravity 账号"},
     {L"account-error-alone", L"Could not save refreshed token", L"无法保存刷新后的令牌"},
     {L"account-error-alone", L"Failed to parse quota summary JSON", L"无法解析配额摘要 JSON"},
     {L"account-error-alone", L"Failed to parse user status JSON", L"无法解析用户状态 JSON"},
@@ -9992,9 +10033,82 @@ struct AccountConfig {
     bool hidden = false;  // Runtime show/hide toggle (right-click menu), persisted in mod storage.
     bool recordHistory = true;  // Still requires the global history opt-in.
     uint64_t historyId = 0;  // Independent of the provider+label auth identity.
+    // Antigravity only, persisted per Windows user in DPAPI-encrypted antigravityBindings_<SID>
+    // (never in machine-shared settings_v1): 64 lowercase hex chars of domain-separated SHA-256
+    // over normalized userStatus.email (empty: unbound) and a redacted display hint.
+    std::wstring boundAccountHash;
+    std::wstring boundAccountHint;
 
     bool operator==(const AccountConfig&) const = default;
 };
+
+// A signed-in local Google Antigravity session observed on loopback.
+struct AntigravityActiveSession {
+    std::wstring accountHash;  // 64 lowercase hex chars
+    std::wstring emailHint;    // Redacted display hint (e.g. a***e@example.com)
+    std::wstring plan;         // Plan/tier name when reported
+
+    bool operator==(const AntigravityActiveSession&) const = default;
+};
+
+// Canonical Antigravity email normalization: trim ASCII whitespace and ASCII-lowercase.
+[[maybe_unused]] static std::wstring NormalizeAntigravityEmail(std::wstring_view email) {
+    auto isAsciiSpace = [](wchar_t c) {
+        return c == L' ' || c == L'\t' || c == L'\r' || c == L'\n' || c == L'\f' || c == L'\v';
+    };
+    while (!email.empty() && isAsciiSpace(email.front())) email.remove_prefix(1);
+    while (!email.empty() && isAsciiSpace(email.back())) email.remove_suffix(1);
+    std::wstring out;
+    out.reserve(email.size());
+    for (wchar_t c : email) {
+        out.push_back(c >= L'A' && c <= L'Z' ? wchar_t(c - L'A' + L'a') : c);
+    }
+    return out;
+}
+
+// Redacted display hint for a Google email (e.g. "a***e@example.com"), capped at 64 UTF-16 units
+// without splitting a surrogate pair. Never returns the raw email address.
+[[maybe_unused]] static std::wstring MaskAntigravityEmail(std::wstring_view email) {
+    std::wstring normalized = NormalizeAntigravityEmail(email);
+    if (normalized.empty()) return {};
+    size_t at = normalized.find(L'@');
+    std::wstring masked;
+    if (at != std::wstring::npos && at > 0 && at + 1 < normalized.size()) {
+        std::wstring_view local(normalized.data(), at);
+        std::wstring_view domain(normalized.data() + at + 1, normalized.size() - at - 1);
+        if (local.size() <= 1) {
+            masked = L"*@";
+        } else if (local.size() == 2) {
+            masked.push_back(local.front());
+            masked += L"***@";
+        } else {
+            masked.push_back(local.front());
+            masked += L"***";
+            masked.push_back(local.back());
+            masked.push_back(L'@');
+        }
+        masked.append(domain.data(), domain.size());
+    } else if (normalized.size() >= 3) {
+        masked.push_back(normalized.front());
+        masked += L"***";
+        masked.push_back(normalized.back());
+    } else {
+        masked = L"***";
+    }
+    if (masked.size() > 64) {
+        masked.resize(masked[63] >= 0xD800 && masked[63] <= 0xDBFF ? 63 : 64);
+    }
+    return masked;
+}
+
+// True iff `hash` is 64 lowercase ASCII hexadecimal characters (SHA-256 hex digest).
+[[maybe_unused]] static bool IsValidAntigravityAccountHash(std::wstring_view hash) {
+    if (hash.size() != 64) return false;
+    for (wchar_t c : hash) {
+        if (!((c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'f'))) return false;
+    }
+    return true;
+}
 
 enum class TaskbarMonitorMode {
     Primary,
@@ -10400,6 +10514,9 @@ enum class AccountErrorCode : uint8_t {
     // Antigravity's local language server
     AntigravityNotRunning,
     AntigravityUnavailable,
+    AntigravityNotActive,
+    AntigravityNotSignedIn,
+    AntigravityNotBound,
     LanguageServerNetwork,
     LanguageServerHttp,  // `status`
     LanguageServerResponse,
@@ -10433,6 +10550,18 @@ struct AccountError {
     explicit operator bool() const { return code != AccountErrorCode::None; }
     bool operator==(const AccountError&) const = default;
 };
+
+// A non-alarming account state: keeps the last reading in stale grey without warning badges or
+// red error text (e.g. a bound Antigravity entry while another Google account is active locally).
+[[maybe_unused]] static bool IsQuietAccountState(AccountErrorCode code) {
+    return code == AccountErrorCode::AntigravityNotActive;
+}
+
+// True once a recorded reading's window reset time has passed since it was read.
+[[maybe_unused]] static bool WindowUsageResetPassed(const WindowUsage& usage, ULONGLONG lastSuccessMs,
+                                                    ULONGLONG now) {
+    return usage.resetUnixMs > lastSuccessMs && now >= usage.resetUnixMs;
+}
 
 // A note the details flyout shows about what a provider reported: Anthropic's extra usage without
 // a limit, OpenAI's credits without rate-limit windows, a GitHub Copilot plan without an
@@ -10523,7 +10652,7 @@ static AccountUsageSummary AccountUsageSummaryFor(const Settings& s, const Accou
                                summary.bar == kFableWeeklyBar ? data.fableWeek : data.winWeek;
     summary.stale = data.stale || !data.lastSuccessMs ||
                     now - data.lastSuccessMs > AccountStaleAfterMs(account, s.pollMinutes, s.hiddenPollMinutes);
-    bool reset = usage.resetUnixMs > data.lastSuccessMs && now >= usage.resetUnixMs;
+    bool reset = WindowUsageResetPassed(usage, data.lastSuccessMs, now);
     if (std::isfinite(usage.pct) && usage.pct >= 0 && !reset) {
         summary.pct = usage.pct;
         if (usage.resetUnixMs > now && usage.resetUnixMs > data.lastSuccessMs) summary.resetUnixMs = usage.resetUnixMs;
@@ -10681,6 +10810,13 @@ static std::wstring AccountErrorText(const I18nLocale& locale, const AccountErro
             return I18nText(locale, TrCtx(L"account-error", L"Antigravity not running"));
         case AntigravityUnavailable:
             return I18nText(locale, TrCtx(L"account-error", L"Antigravity quota unavailable"));
+        case AntigravityNotActive:
+            return text(TrCtx(L"account-error", L"another Antigravity account is active"),
+                        TrCtx(L"account-error-alone", L"Another Antigravity account is active"));
+        case AntigravityNotSignedIn:
+            return I18nText(locale, TrCtx(L"account-error", L"Antigravity not signed in"));
+        case AntigravityNotBound:
+            return I18nText(locale, TrCtx(L"account-error", L"Antigravity account not bound"));
         case LanguageServerNetwork:
             return text(TrCtx(L"account-error", L"network error (language server)"),
                         TrCtx(L"account-error-alone", L"Network error (language server)"));
@@ -11491,9 +11627,10 @@ static void RefreshQuotaByIdentity(uint64_t identityHash) {
 // (the usage history journal and the notifications' icon). Also the HKCU key older versions kept
 // the preferences in: readers fall back to it until the taskbar's process moves them.
 
-// The Windhawk value names of this user's preferences, each completed by the SID.
+// The Windhawk value names of this user's preferences and bindings, each completed by the SID.
 static constexpr PCWSTR kConsentValuePrefix = L"recordHistory_";
 static constexpr PCWSTR kLanguageValuePrefix = L"language_";
+static constexpr PCWSTR kAntigravityBindingsValuePrefix = L"antigravityBindings_";
 
 // Where older versions kept them, as RecordHistory (DWORD, missing: on) and Language (a tag).
 static constexpr PCWSTR kLegacyUserRegistryParent = L"Software\\Windhawk\\TaskbarAIQuota";
@@ -12205,6 +12342,38 @@ static std::string Sha256Base64Url(const std::string& input) {
     }
     BCryptCloseAlgorithmProvider(alg, 0);
     return out;
+}
+
+// Lowercase 64-char hex SHA-256 digest via CNG. Empty on failure.
+[[maybe_unused]] static std::wstring Sha256Hex(const std::string& input) {
+    BCRYPT_ALG_HANDLE alg = nullptr;
+    if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) != 0) return {};
+    std::wstring out;
+    BCRYPT_HASH_HANDLE hash = nullptr;
+    std::array<BYTE, 32> digest{};
+    if (BCryptCreateHash(alg, &hash, nullptr, 0, nullptr, 0, 0) == 0) {
+        if (BCryptHashData(hash, (PUCHAR)input.data(), (ULONG)input.size(), 0) == 0 &&
+            BCryptFinishHash(hash, digest.data(), (ULONG)digest.size(), 0) == 0) {
+            static constexpr wchar_t kHex[] = L"0123456789abcdef";
+            out.reserve(64);
+            for (BYTE b : digest) {
+                out.push_back(kHex[b >> 4]);
+                out.push_back(kHex[b & 0x0F]);
+            }
+        }
+        BCryptDestroyHash(hash);
+    }
+    BCryptCloseAlgorithmProvider(alg, 0);
+    return out;
+}
+
+// Domain-separated SHA-256 of a normalized Antigravity account email (64 lowercase hex chars).
+[[maybe_unused]] static std::wstring AntigravityAccountHash(std::wstring_view email) {
+    std::wstring normalized = NormalizeAntigravityEmail(email);
+    if (normalized.empty()) return {};
+    std::string input = "taskbar-ai-quota:antigravity-account:v1\n";  // i18n-en
+    input += WideToUtf8(normalized);
+    return Sha256Hex(input);
 }
 
 // Decodes a JWT's payload segment into a JSON object (claims). Empty on any failure.
@@ -27667,6 +27836,10 @@ static bool KeepQuotaGrids() {
                 s.notificationLevel = {};
                 s.historyEnabled = false;
                 s.historyDefaultRange = {};
+                for (AccountConfig& account : s.accounts) {
+                    account.boundAccountHash.clear();
+                    account.boundAccountHint.clear();
+                }
                 return s;
             };
             if (held(state->buildSettings) != held(settings)) return false;
@@ -33440,6 +33613,29 @@ static bool NormalizeSettings(Settings* s) {
         a.tileText.erase(0, a.tileText.find_first_not_of(L" \t\r\n"));
         if (a.tileText.size() > 4) a.tileText.resize(IS_HIGH_SURROGATE(a.tileText[3]) ? 3 : 4);
         a.tileText.erase(a.tileText.find_last_not_of(L" \t\r\n") + 1);
+        // Antigravity binding: valid 64-hex hash only; hint trimmed and capped at 64 UTF-16 units.
+        if (a.provider != L"antigravity" || !IsValidAntigravityAccountHash(a.boundAccountHash)) {
+            a.boundAccountHash.clear();
+            a.boundAccountHint.clear();
+        } else {
+            size_t first = a.boundAccountHint.find_first_not_of(L" \t\r\n");
+            if (first == std::wstring::npos) {
+                a.boundAccountHint.clear();
+            } else {
+                a.boundAccountHint.erase(0, first);
+                a.boundAccountHint.erase(a.boundAccountHint.find_last_not_of(L" \t\r\n") + 1);
+                if (a.boundAccountHint.size() > 64) {
+                    a.boundAccountHint.resize(IS_HIGH_SURROGATE(a.boundAccountHint[63]) ? 63 : 64);
+                }
+            }
+            bool duplicateBinding = std::any_of(accounts.begin(), accounts.end(), [&](const AccountConfig& existing) {
+                return existing.provider == L"antigravity" && existing.boundAccountHash == a.boundAccountHash;
+            });
+            if (duplicateBinding) {
+                a.boundAccountHash.clear();
+                a.boundAccountHint.clear();
+            }
+        }
         bool duplicate = std::any_of(accounts.begin(), accounts.end(),
             [&](const AccountConfig& existing) {
                 return existing.provider == a.provider && existing.label == a.label;
@@ -34326,9 +34522,118 @@ static bool LoadLegacySettings(Settings* out) {
     return true;
 }
 
+static size_t CountAntigravityAccounts(const std::vector<AccountConfig>& accounts) {
+    return size_t(std::count_if(accounts.begin(), accounts.end(),
+                                [](const AccountConfig& a) { return a.provider == L"antigravity"; }));
+}
+
+static bool AntigravityBindingInvalidated(const AccountConfig& oldAccount, size_t oldAgCount,
+                                         const AccountConfig& newAccount, size_t newAgCount) {
+    if (oldAccount.provider != L"antigravity" || newAccount.provider != L"antigravity") return false;
+    if (oldAccount.boundAccountHash == newAccount.boundAccountHash) return false;
+    // Unbinding the sole Antigravity entry keeps it matching the same active local session.
+    if (!oldAccount.boundAccountHash.empty() && newAccount.boundAccountHash.empty() &&
+        oldAgCount == 1 && newAgCount == 1) {
+        return false;
+    }
+    return true;
+}
+
+static std::wstring AntigravityBindingHistoryKey(uint64_t historyId) {
+    wchar_t buf[17];
+    swprintf(buf, ARRAYSIZE(buf), L"%016llx", (unsigned long long)historyId);
+    return buf;
+}
+
+static std::map<uint64_t, std::pair<std::wstring, std::wstring>> AntigravityBindingsSnapshot(const Settings& s) {
+    std::map<uint64_t, std::pair<std::wstring, std::wstring>> out;
+    for (const AccountConfig& a : s.accounts) {
+        if (a.provider == L"antigravity" && a.historyId && IsValidAntigravityAccountHash(a.boundAccountHash)) {
+            out[a.historyId] = {a.boundAccountHash, a.boundAccountHint};
+        }
+    }
+    return out;
+}
+
+// Hydrates this Windows user's DPAPI-encrypted Antigravity account bindings (antigravityBindings_<SID>)
+// onto matching Antigravity accounts by historyId. Missing or unreadable values leave accounts unbound.
+static void ReadAntigravityBindings(Settings* s) {
+    if (!s || CountAntigravityAccounts(s->accounts) == 0) return;
+    const std::wstring sid = CurrentUserSid();
+    if (sid.empty()) return;
+    const std::wstring key = kAntigravityBindingsValuePrefix + sid;
+    std::vector<wchar_t> buf(16384);
+    Wh_GetStringValue(key.c_str(), buf.data(), buf.size());
+    std::wstring stored = buf.data();
+    if (stored.empty()) return;
+
+    std::string plain = DpapiUnprotect(WideToUtf8(stored));
+    if (plain.empty()) return;
+    try {
+        JsonObject root = JsonObject::Parse(Utf8ToWide(plain));
+        if ((int)GetNum(root, L"v", 0) != 1) return;
+        JsonObject bindings = GetObj(root, L"b");
+        if (!bindings) return;
+        for (AccountConfig& a : s->accounts) {
+            if (a.provider != L"antigravity" || !a.historyId) continue;
+            JsonObject entry = GetObj(bindings, AntigravityBindingHistoryKey(a.historyId).c_str());
+            if (!entry) continue;
+            std::wstring hash = GetStr(entry, L"h");
+            if (!IsValidAntigravityAccountHash(hash)) continue;
+            a.boundAccountHash = std::move(hash);
+            a.boundAccountHint = GetStr(entry, L"m");
+        }
+    } catch (...) {
+        Wh_Log(L"Could not parse stored Antigravity bindings");
+    }
+}
+
+// Persists this Windows user's Antigravity account bindings under UserPreferencesLock, DPAPI-encrypted.
+// Deletes the Windhawk value when no Antigravity account is bound.
+static bool WriteAntigravityBindings(const Settings& s) {
+    const std::wstring sid = CurrentUserSid();
+    if (sid.empty()) return false;
+    UserPreferencesLock lock(sid);
+    if (!lock.held) return false;
+    const std::wstring key = kAntigravityBindingsValuePrefix + sid;
+    auto bindings = AntigravityBindingsSnapshot(s);
+    if (bindings.empty()) {
+        Wh_DeleteValue(key.c_str());
+        std::vector<wchar_t> check(16384);
+        Wh_GetStringValue(key.c_str(), check.data(), check.size());
+        return !check[0];
+    }
+    std::wstring json;
+    try {
+        JsonObject root;
+        root.SetNamedValue(L"v", JsonValue::CreateNumberValue(1));
+        JsonObject map;
+        for (const auto& [historyId, binding] : bindings) {
+            JsonObject entry;
+            entry.SetNamedValue(L"h", JsonValue::CreateStringValue(winrt::hstring(binding.first)));
+            entry.SetNamedValue(L"m", JsonValue::CreateStringValue(winrt::hstring(binding.second)));
+            map.SetNamedValue(winrt::hstring(AntigravityBindingHistoryKey(historyId)), entry.as<IJsonValue>());
+        }
+        root.SetNamedValue(L"b", map.as<IJsonValue>());
+        json = root.Stringify().c_str();
+    } catch (...) {
+        return false;
+    }
+    std::string b64 = DpapiProtect(WideToUtf8(json));
+    if (b64.empty()) return false;
+    std::wstring stored = Utf8ToWide(b64);
+    if (stored.size() >= 16383) {
+        Wh_Log(L"Antigravity binding save failed: %zu characters is over the storage limit", stored.size());
+        return false;
+    }
+    return Wh_SetStringValue(key.c_str(), stored.c_str());
+}
+
 static void PublishSettings(Settings s, uint64_t oldIdentity, uint64_t newIdentity) {
     std::lock_guard<std::mutex> lk(g_settingsMutex);
     std::lock_guard<std::mutex> lk2(g_dataMutex);
+    const size_t oldAgCount = CountAntigravityAccounts(g_settings.accounts);
+    const size_t newAgCount = CountAntigravityAccounts(s.accounts);
     bool historyBoundary = s.historyEnabled != g_settings.historyEnabled ||
                            s.hiddenPollMinutes != g_settings.hiddenPollMinutes ||
                            s.pollMinutes != g_settings.pollMinutes;
@@ -34336,11 +34641,12 @@ static void PublishSettings(Settings s, uint64_t oldIdentity, uint64_t newIdenti
         auto previous = std::find_if(g_settings.accounts.begin(), g_settings.accounts.end(),
             [&](const AccountConfig& old) { return account.historyId && old.historyId == account.historyId; });
         if (previous != g_settings.accounts.end() &&
-            (account.recordHistory != previous->recordHistory || account.hidden != previous->hidden)) {
+            (account.recordHistory != previous->recordHistory || account.hidden != previous->hidden ||
+             AntigravityBindingInvalidated(*previous, oldAgCount, account, newAgCount))) {
             historyBoundary = true;
         }
     }
-    // Appearance edits/renames don't break graphs; recording and polling changes do.
+    // Appearance edits/renames don't break graphs; recording, polling and binding changes do.
     if (historyBoundary) ++g_historyContinuityGeneration;
     // Burn-up curves follow what may be charted: consent, retention, and each history ID's
     // presence, provider and recording. Callers then update the UI and wake the fetch thread
@@ -34370,9 +34676,11 @@ static void PublishSettings(Settings s, uint64_t oldIdentity, uint64_t newIdenti
             bool renamedAccount = oldIdentity != newIdentity &&
                                   oldHash == oldIdentity && newHash == newIdentity;
             if (oldHash == newHash || renamedAccount) {
-                newData[i] = g_data[j];
-                if (renamedAccount) newData[i].retryDeadlineMs = 0;
-                ApplyCreditsMax(s.accounts[i], &newData[i]);
+                if (!AntigravityBindingInvalidated(g_settings.accounts[j], oldAgCount, s.accounts[i], newAgCount)) {
+                    newData[i] = g_data[j];
+                    if (renamedAccount) newData[i].retryDeadlineMs = 0;
+                    ApplyCreditsMax(s.accounts[i], &newData[i]);
+                }
                 oldDataUsed[j] = true;
                 break;
             }
@@ -34426,15 +34734,23 @@ static SettingsApplyResult ApplyOwnedSettings(Settings s, uint64_t oldIdentity =
     // An ID-generation failure may disable runtime recording, but is not a consent edit.
     if (consentChanged && s.historyEnabled != requestedHistoryEnabled) return SettingsApplyResult::Failed;
     if (s == previous) return SettingsApplyResult::Unchanged;
-    Settings sharedPrevious = previous;
-    sharedPrevious.historyEnabled = s.historyEnabled;
-    sharedPrevious.language = s.language;
+    auto stripPerUser = [](Settings copy) {
+        copy.historyEnabled = false;
+        copy.language.clear();
+        for (AccountConfig& a : copy.accounts) {
+            a.boundAccountHash.clear();
+            a.boundAccountHint.clear();
+        }
+        return copy;
+    };
+    const bool sharedChanged = stripPerUser(s) != stripPerUser(previous);
+    const bool bindingsChanged = AntigravityBindingsSnapshot(s) != AntigravityBindingsSnapshot(previous);
     // Stored settings the load couldn't read: the first shared save replaces them only once that
     // is allowed (each load's recovery), and per-user-only edits save nothing shared until then.
     // Settings a load found missing that are there now count as unread (StoredSettingsStillMissing).
-    if (s != sharedPrevious || g_historyIdsPendingSave) StoredSettingsStillMissing();
+    if (sharedChanged || g_historyIdsPendingSave) StoredSettingsStillMissing();
     const bool loadError = g_settingsLoadError, replaceAllowed = g_settingsReplaceAllowed;
-    const bool saveShared = s != sharedPrevious || g_historyIdsPendingSave || (loadError && replaceAllowed);
+    const bool saveShared = sharedChanged || g_historyIdsPendingSave || (loadError && replaceAllowed);
     if (saveShared && loadError && !replaceAllowed) {
         Wh_Log(L"Settings not saved: replacing the unreadable stored settings needs confirmation");
         if (replaceBlocked) *replaceBlocked = true;
@@ -34450,9 +34766,13 @@ static SettingsApplyResult ApplyOwnedSettings(Settings s, uint64_t oldIdentity =
     // saved. Preference writes take no history locks; each waits at most 2 s for the per-user
     // preferences lock another Explorer process may hold.
     const bool languageSaved = !languageChanged || WriteLanguagePreference(s.language);
-    if (!languageSaved || (consentChanged && !WriteHistoryConsent(s.historyEnabled))) {
+    const bool bindingsSaved = languageSaved && (!bindingsChanged || WriteAntigravityBindings(s));
+    if (!bindingsSaved || (consentChanged && !WriteHistoryConsent(s.historyEnabled))) {
+        if (bindingsChanged && bindingsSaved && !WriteAntigravityBindings(previous)) {
+            Wh_Log(L"Per-user save failed and Antigravity binding rollback failed");
+        }
         if (languageChanged && languageSaved && !WriteLanguagePreference(previous.language)) {
-            Wh_Log(L"Consent save failed and language rollback failed; the stored language differs until changed");
+            Wh_Log(L"Per-user save failed and language rollback failed; the stored language differs until changed");
         }
         if (saveShared && !SaveOwnedSettings(previous)) {
             Wh_Log(L"Per-user save failed and shared settings rollback failed; runtime settings unchanged");
@@ -34562,6 +34882,8 @@ static void LoadSettings() {
         g_settingsReplaceAllowed = backedUp && readWhole;
         if (!g_settingsReplaceAllowed) Wh_Log(L"Stored settings are kept until replacing them is confirmed");
     }
+    ReadAntigravityBindings(&s);
+    NormalizeSettings(&s);
     PublishSettings(std::move(s));
     if (apartmentInitialized) winrt::uninit_apartment();
 }
@@ -35436,6 +35758,7 @@ enum class SettingsNoticeCode : uint8_t {
     ReorderFailed,
     VisibilityFailed,
     SignOutFailed,
+    AntigravityAlreadyBound,
 };
 
 struct SettingsAccountResult {
@@ -35607,6 +35930,8 @@ static std::wstring SettingsNoticeText(const I18nLocale& locale, SettingsNoticeC
         case SignOutFailed:
             return I18nText(locale, Tr(L"The stored sign-in could not be deleted and remains retained for this "
                                        L"account."));
+        case AntigravityAlreadyBound:
+            return I18nText(locale, Tr(L"Another Antigravity entry is already bound to that Google account."));
     }
     return {};
 }
@@ -36205,6 +36530,16 @@ static bool HasDuplicateAccount(const Settings& settings, uint64_t ignoredIdenti
     return false;
 }
 
+static bool HasDuplicateAntigravityBinding(const Settings& settings, uint64_t ignoredIdentity,
+                                           const AccountConfig& account) {
+    if (account.provider != L"antigravity" || account.boundAccountHash.empty()) return false;
+    for (const auto& existing : settings.accounts) {
+        if (ignoredIdentity && AccountIdentityHash(existing) == ignoredIdentity) continue;
+        if (existing.provider == L"antigravity" && existing.boundAccountHash == account.boundAccountHash) return true;
+    }
+    return false;
+}
+
 static int FindAccountTarget(const Settings& settings, AccountTarget target) {
     for (size_t i = 0; i < settings.accounts.size(); i++) {
         const AccountConfig& account = settings.accounts[i];
@@ -36297,6 +36632,11 @@ static AccountCommandResult EditAccountCommand(AccountTarget target,
         result.icon = MB_ICONWARNING;
         return result;
     }
+    if (HasDuplicateAntigravityBinding(settings, oldIdentity, newAccount)) {
+        result.message = SettingsNoticeCode::AntigravityAlreadyBound;
+        result.icon = MB_ICONWARNING;
+        return result;
+    }
     // The identity is read only while building columns, so its edits take the rebuild path.
     bool onlyBarSelectionChanged = oldAccount.provider == newAccount.provider &&
                                    oldAccount.label == newAccount.label &&
@@ -36305,6 +36645,8 @@ static AccountCommandResult EditAccountCommand(AccountTarget target,
                                    oldAccount.creditsMax == newAccount.creditsMax &&
                                    oldAccount.recordHistory == newAccount.recordHistory &&
                                    oldAccount.historyId == newAccount.historyId &&
+                                   oldAccount.boundAccountHash == newAccount.boundAccountHash &&
+                                   oldAccount.boundAccountHint == newAccount.boundAccountHint &&
                                    oldAccount.showBars != newAccount.showBars;
 
     bool sameProviderIdentityChange = identityChanged &&
@@ -36332,7 +36674,10 @@ static AccountCommandResult EditAccountCommand(AccountTarget target,
     newAccount.hidden = oldAccount.hidden;
     // Renames retain history; switching providers starts a new series during normalization.
     newAccount.historyId = oldAccount.provider == newAccount.provider ? oldAccount.historyId : 0;
+    const size_t oldAgCount = CountAntigravityAccounts(settings.accounts);
     settings.accounts[index] = newAccount;
+    const size_t newAgCount = CountAntigravityAccounts(settings.accounts);
+    const bool bindingInvalidated = AntigravityBindingInvalidated(oldAccount, oldAgCount, newAccount, newAgCount);
     // Its polled data moves with its sign-in: Antigravity's (it has none) always, another
     // provider's only when the sign-in was copied. A new label that takes over a retained sign-in
     // starts without data.
@@ -36360,6 +36705,10 @@ static AccountCommandResult EditAccountCommand(AccountTarget target,
                 {oldIdentity, oldAuthEpoch, newIdentity, AuthEpochLocked(newIdentity)});
         }
         authEpochLock.unlock();
+    } else if (bindingInvalidated && result.apply == SettingsApplyResult::Changed) {
+        std::lock_guard<std::mutex> epochLock(g_authEpochMutex);
+        BumpSignInGenerationLocked(newIdentity);
+        ClearPublishedReadingLocked(newIdentity);
     }
     result.account = PublishedAccountTarget(newIdentity);
     configLock.unlock();

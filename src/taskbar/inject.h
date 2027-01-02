@@ -650,6 +650,10 @@ static bool KeepQuotaGrids() {
                 s.notificationLevel = {};
                 s.historyEnabled = false;
                 s.historyDefaultRange = {};
+                for (AccountConfig& account : s.accounts) {
+                    account.boundAccountHash.clear();
+                    account.boundAccountHint.clear();
+                }
                 return s;
             };
             if (held(state->buildSettings) != held(settings)) return false;

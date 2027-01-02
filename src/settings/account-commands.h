@@ -27,6 +27,16 @@ static bool HasDuplicateAccount(const Settings& settings, uint64_t ignoredIdenti
     return false;
 }
 
+static bool HasDuplicateAntigravityBinding(const Settings& settings, uint64_t ignoredIdentity,
+                                           const AccountConfig& account) {
+    if (account.provider != L"antigravity" || account.boundAccountHash.empty()) return false;
+    for (const auto& existing : settings.accounts) {
+        if (ignoredIdentity && AccountIdentityHash(existing) == ignoredIdentity) continue;
+        if (existing.provider == L"antigravity" && existing.boundAccountHash == account.boundAccountHash) return true;
+    }
+    return false;
+}
+
 static int FindAccountTarget(const Settings& settings, AccountTarget target) {
     for (size_t i = 0; i < settings.accounts.size(); i++) {
         const AccountConfig& account = settings.accounts[i];
@@ -119,6 +129,11 @@ static AccountCommandResult EditAccountCommand(AccountTarget target,
         result.icon = MB_ICONWARNING;
         return result;
     }
+    if (HasDuplicateAntigravityBinding(settings, oldIdentity, newAccount)) {
+        result.message = SettingsNoticeCode::AntigravityAlreadyBound;
+        result.icon = MB_ICONWARNING;
+        return result;
+    }
     // The identity is read only while building columns, so its edits take the rebuild path.
     bool onlyBarSelectionChanged = oldAccount.provider == newAccount.provider &&
                                    oldAccount.label == newAccount.label &&
@@ -127,6 +142,8 @@ static AccountCommandResult EditAccountCommand(AccountTarget target,
                                    oldAccount.creditsMax == newAccount.creditsMax &&
                                    oldAccount.recordHistory == newAccount.recordHistory &&
                                    oldAccount.historyId == newAccount.historyId &&
+                                   oldAccount.boundAccountHash == newAccount.boundAccountHash &&
+                                   oldAccount.boundAccountHint == newAccount.boundAccountHint &&
                                    oldAccount.showBars != newAccount.showBars;
 
     bool sameProviderIdentityChange = identityChanged &&
@@ -154,7 +171,10 @@ static AccountCommandResult EditAccountCommand(AccountTarget target,
     newAccount.hidden = oldAccount.hidden;
     // Renames retain history; switching providers starts a new series during normalization.
     newAccount.historyId = oldAccount.provider == newAccount.provider ? oldAccount.historyId : 0;
+    const size_t oldAgCount = CountAntigravityAccounts(settings.accounts);
     settings.accounts[index] = newAccount;
+    const size_t newAgCount = CountAntigravityAccounts(settings.accounts);
+    const bool bindingInvalidated = AntigravityBindingInvalidated(oldAccount, oldAgCount, newAccount, newAgCount);
     // Its polled data moves with its sign-in: Antigravity's (it has none) always, another
     // provider's only when the sign-in was copied. A new label that takes over a retained sign-in
     // starts without data.
@@ -182,6 +202,10 @@ static AccountCommandResult EditAccountCommand(AccountTarget target,
                 {oldIdentity, oldAuthEpoch, newIdentity, AuthEpochLocked(newIdentity)});
         }
         authEpochLock.unlock();
+    } else if (bindingInvalidated && result.apply == SettingsApplyResult::Changed) {
+        std::lock_guard<std::mutex> epochLock(g_authEpochMutex);
+        BumpSignInGenerationLocked(newIdentity);
+        ClearPublishedReadingLocked(newIdentity);
     }
     result.account = PublishedAccountTarget(newIdentity);
     configLock.unlock();

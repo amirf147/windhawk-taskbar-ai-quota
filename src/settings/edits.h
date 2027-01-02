@@ -743,6 +743,7 @@ enum class SettingsNoticeCode : uint8_t {
     ReorderFailed,
     VisibilityFailed,
     SignOutFailed,
+    AntigravityAlreadyBound,
 };
 
 struct SettingsAccountResult {
@@ -914,6 +915,8 @@ static std::wstring SettingsNoticeText(const I18nLocale& locale, SettingsNoticeC
         case SignOutFailed:
             return I18nText(locale, Tr(L"The stored sign-in could not be deleted and remains retained for this "
                                        L"account."));
+        case AntigravityAlreadyBound:
+            return I18nText(locale, Tr(L"Another Antigravity entry is already bound to that Google account."));
     }
     return {};
 }

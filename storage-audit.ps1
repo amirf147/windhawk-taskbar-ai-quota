@@ -36,7 +36,8 @@ param(
     # compare: a newer snapshot file instead of a new snapshot.
     [string]$Current,
     # compare: settings you changed on purpose: top-level settings_v1 fields (pollMinutes), account
-    # fields as <label>.<field> (O1.hidden), 'accountOrder', 'consent' and 'language'.
+    # fields as <label>.<field> (O1.hidden), 'accountOrder', 'consent', 'language' and
+    # 'antigravityBindings'.
     [string[]]$Edited = @(),
     # compare: labels of disposable test accounts; any change to them (add, rename, remove, sign-in,
     # sign-out, history ID) is expected.
@@ -107,6 +108,7 @@ if ($Mode -eq 'snapshot' -or -not $Current) {
     $storage = [ordered]@{ portable = $portable; key = $null; present = $false; values = @() }
     $settingsText = $null
     $authValues = @{}
+    $antigravityBindingValues = @{}
     $stored = @{}  # Raw values of this user's preferences and the journal-move provenance.
     $userValue = "^(recordHistory|language|historyMigratedFrom)_$([regex]::Escape($sid))$"
     $addValue = {
@@ -114,6 +116,8 @@ if ($Mode -eq 'snapshot' -or -not $Current) {
         $entry = [ordered]@{ name = $name; kind = "$kind"; bytes = $bytes.Length; sha256 = & $sha256 $bytes }
         if ($name -match '^auth_[0-9a-f]{16}$') {
             $authValues[$name] = $entry  # The encrypted value itself is never kept.
+        } elseif ($name -match '^antigravityBindings_S-[0-9-]+$') {
+            $antigravityBindingValues[$name] = $entry  # Encrypted per-user bindings: never kept in plaintext.
         } elseif ($name -eq 'settings_v1') {
             $script:settingsText = [string]$value
             $entry.chars = $script:settingsText.Length  # UTF-16 units, like settings_v1_len.
@@ -205,6 +209,15 @@ if ($Mode -eq 'snapshot' -or -not $Current) {
             bytes = $authValues[$name].bytes
             sha256 = $authValues[$name].sha256
             account = if ($owner) { "$($owner.provider)/$($owner.label)" } else { $null }
+        }
+    })
+    $snapshot.antigravityBindings = @($antigravityBindingValues.Keys | Sort-Object | ForEach-Object {
+        $name = $_
+        [ordered]@{
+            name = $name
+            bytes = $antigravityBindingValues[$name].bytes
+            sha256 = $antigravityBindingValues[$name].sha256
+            currentUser = ($name -eq "antigravityBindings_$sid")
         }
     })
 
@@ -342,6 +355,10 @@ if ($Mode -eq 'snapshot' -or -not $Current) {
     $orphans = @($snapshot.signIns | Where-Object { -not $_.account }).Count
     "Storage: $(if ($storage.present) { $storage.key } else { "missing ($($storage.key))" }); settings_v1 $(if ($settings) { 'parsed' } else { 'missing or invalid' })"
     "Accounts: $($accounts.Count) ($signedIn with a stored sign-in); stored sign-ins without an account: $orphans"
+    if ($snapshot.antigravityBindings.Count) {
+        $curBind = $snapshot.antigravityBindings | Where-Object { $_.currentUser } | Select-Object -First 1
+        "Antigravity bindings: $($snapshot.antigravityBindings.Count) user(s) ($(if ($curBind) { "current user: $($curBind.bytes) bytes" } else { 'none for current user' }))"
+    }
     $from = @{ windhawk = 'Windhawk storage'; legacy = 'older HKCU value'; default = 'not set' }
     "Consent: recording $(if ($consent.recording) { 'on' } else { 'off' }) ($($from[$consent.source]))"
     "Language: $(if ($language.tag) { $language.tag } else { 'Automatic' }) ($($from[$language.source]))"
@@ -370,7 +387,7 @@ $baseValues = & $valuesOf $base
 $currentValues = & $valuesOf $latest
 foreach ($name in @($baseValues.Keys) + @($currentValues.Keys) | Sort-Object -Unique) {
     if ($name -match '^auth_' -or $name -in 'settings_v1', 'settings_v1_len', 'hiddenAccounts') { continue }
-    if ($name -match '^(recordHistory|language|historyMigratedFrom)_S-[0-9-]+$') { continue }
+    if ($name -match '^(recordHistory|language|historyMigratedFrom|antigravityBindings)_S-[0-9-]+$') { continue }
     $b = $baseValues[$name]; $c = $currentValues[$name]
     if (-not $b) { $found.unexpected.Add("Storage value $name appeared") }
     elseif (-not $c) { $found.unexpected.Add("Storage value $name disappeared") }
@@ -451,6 +468,18 @@ foreach ($name in @($baseSignIns.Keys) + @($currentSignIns.Keys) | Sort-Object -
     }
     $text = if ($c) { "Sign-in $name ($who) appeared" } else { "Sign-in $name ($who) disappeared" }
     if (& $isDisposable $owner) { $found.expected.Add($text) } else { $found.unexpected.Add($text) }
+}
+
+# Antigravity per-user bindings: presence and SHA-256 of the DPAPI-encrypted blob only.
+$baseBindings = @{}; foreach ($b in @($base.antigravityBindings)) { if ($b) { $baseBindings[$b.name] = $b } }
+$currentBindings = @{}; foreach ($b in @($latest.antigravityBindings)) { if ($b) { $currentBindings[$b.name] = $b } }
+foreach ($name in @($baseBindings.Keys) + @($currentBindings.Keys) | Sort-Object -Unique) {
+    $b = $baseBindings[$name]; $c = $currentBindings[$name]
+    if ($b -and $c -and $b.sha256 -eq $c.sha256) { continue }
+    $text = if (-not $b) { "Antigravity bindings $name appeared ($($c.bytes) bytes)" }
+            elseif (-not $c) { "Antigravity bindings $name disappeared" }
+            else { "Antigravity bindings $name changed ($($b.bytes) -> $($c.bytes) bytes)" }
+    if ($Edited -ccontains 'antigravityBindings' -or $accountEdits) { $found.expected.Add($text) } else { $found.unexpected.Add($text) }
 }
 
 # Where a snapshot found consent and language: format 1 read only the older HKCU values.

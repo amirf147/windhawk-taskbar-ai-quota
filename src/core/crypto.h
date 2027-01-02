@@ -82,6 +82,38 @@ static std::string Sha256Base64Url(const std::string& input) {
     return out;
 }
 
+// Lowercase 64-char hex SHA-256 digest via CNG. Empty on failure.
+[[maybe_unused]] static std::wstring Sha256Hex(const std::string& input) {
+    BCRYPT_ALG_HANDLE alg = nullptr;
+    if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) != 0) return {};
+    std::wstring out;
+    BCRYPT_HASH_HANDLE hash = nullptr;
+    std::array<BYTE, 32> digest{};
+    if (BCryptCreateHash(alg, &hash, nullptr, 0, nullptr, 0, 0) == 0) {
+        if (BCryptHashData(hash, (PUCHAR)input.data(), (ULONG)input.size(), 0) == 0 &&
+            BCryptFinishHash(hash, digest.data(), (ULONG)digest.size(), 0) == 0) {
+            static constexpr wchar_t kHex[] = L"0123456789abcdef";
+            out.reserve(64);
+            for (BYTE b : digest) {
+                out.push_back(kHex[b >> 4]);
+                out.push_back(kHex[b & 0x0F]);
+            }
+        }
+        BCryptDestroyHash(hash);
+    }
+    BCryptCloseAlgorithmProvider(alg, 0);
+    return out;
+}
+
+// Domain-separated SHA-256 of a normalized Antigravity account email (64 lowercase hex chars).
+[[maybe_unused]] static std::wstring AntigravityAccountHash(std::wstring_view email) {
+    std::wstring normalized = NormalizeAntigravityEmail(email);
+    if (normalized.empty()) return {};
+    std::string input = "taskbar-ai-quota:antigravity-account:v1\n";  // i18n-en
+    input += WideToUtf8(normalized);
+    return Sha256Hex(input);
+}
+
 // Decodes a JWT's payload segment into a JSON object (claims). Empty on any failure.
 static JsonObject ParseJwtPayload(const std::wstring& jwt) {
     std::string narrow = WideToUtf8(jwt);
