@@ -658,6 +658,8 @@ static constexpr I18nEntry kI18nCatalogDe[] = {
     {L"", L"Bar style", L"Balkenstil"},
     {L"", L"Bar text size", L"Textgröße der Balken"},
     {L"", L"Bar thickness", L"Balkenstärke"},
+    {L"", L"Binds this entry and its usage history to one Google account. Required when tracking multiple Antigravity accounts.",
+     L"Verknüpft diesen Eintrag und seinen Nutzungsverlauf mit einem Google-Konto. Erforderlich, wenn mehrere Antigravity-Konten verfolgt werden."},
     {L"", L"CSV export could not start; no file written.",
      L"Der CSV-Export konnte nicht starten; es wurde keine Datei geschrieben."},
     {L"", L"CSV export failed (Windows error {code}). Existing destination unchanged.",
@@ -674,6 +676,8 @@ static constexpr I18nEntry kI18nCatalogDe[] = {
     {L"", L"Chart width", L"Diagrammbreite"},
     {L"", L"Charts, statistics and CSV export from local samples, also while recording is off.",
      L"Diagramme, Statistiken und CSV-Export aus lokalen Messwerten, auch wenn die Aufzeichnung aus ist."},
+    {L"", L"Choose which Google account to bind to \"{label}\"",
+     L"Google-Konto zum Verknüpfen mit „{label}“ auswählen"},
     {L"", L"Claude logo", L"Claude-Logo"},
     {L"", L"Cloud poll interval", L"Cloud-Abfrageintervall"},
     {L"", L"Codex Spark, hidden model lanes such as gpt-reserve, and the Spark plan name in OpenAI details.",
@@ -797,6 +801,9 @@ static constexpr I18nEntry kI18nCatalogDe[] = {
     {L"", L"Gap after accounts", L"Abstand nach den Konten"},
     {L"", L"Gauge size", L"Größe der Bogenanzeige"},
     {L"", L"Gauge thickness", L"Stärke der Bogenanzeige"},
+    {L"", L"Google Antigravity is running, but no Google account is signed in.",
+     L"Google Antigravity läuft, aber es ist kein Google-Konto angemeldet."},
+    {L"", L"Google account", L"Google-Konto"},
     {L"", L"Height in pixels; one pie per quota, smaller from the third on.",
      L"Höhe in Pixeln; ein Kreisdiagramm pro Kontingent, ab dem dritten kleiner."},
     {L"", L"Hidden accounts", L"Ausgeblendete Konten"},
@@ -854,10 +861,14 @@ static constexpr I18nEntry kI18nCatalogDe[] = {
     {L"", L"Material", L"Material"},
     {L"", L"Material, values, usage colors, status marks and flyout details.",
      L"Material, Werte, Nutzungsfarben, Statusmarkierungen und Detailansicht."},
+    {L"", L"Multiple signed-in Google Antigravity sessions are active on this PC.",
+     L"Auf diesem PC sind mehrere angemeldete Google-Antigravity-Sitzungen aktiv."},
     {L"", L"New samples arrive with each poll.", L"Neue Messwerte kommen mit jeder Abfrage hinzu."},
     {L"", L"No accounts support this view.", L"Kein Konto unterstützt diese Ansicht."},
     {L"", L"No accounts to display.", L"Keine Konten zum Anzeigen."},
     {L"", L"No accounts yet", L"Noch keine Konten"},
+    {L"", L"No signed-in Google Antigravity app or CLI was found.",
+     L"Keine angemeldete Google-Antigravity-App oder CLI gefunden."},
     {L"", L"Not encrypted. Readings and opaque IDs, no tokens or labels. In the mod's Windhawk storage, which Windhawk "
           L"deletes, as far as it can, when it removes the mod.",
      L"Nicht verschlüsselt. Messwerte und anonyme IDs, keine Token oder Bezeichnungen. Im Windhawk-Speicher des Mods, "
@@ -1205,6 +1216,8 @@ static constexpr I18nEntry kI18nCatalogDe[] = {
     {L"", L"This change couldn't be saved.", L"Diese Änderung konnte nicht gespeichert werden."},
     {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
      L"Diese Auswahl richtet sich nach der Bildschirmnummer. Wählen Sie einen Bildschirm aus, um stattdessen diesen Monitor beizubehalten."},
+    {L"", L"This entry is already bound to that Google account. Switch accounts in Antigravity and try again.",
+     L"Dieser Eintrag ist bereits mit diesem Google-Konto verknüpft. Wechseln Sie das Konto in Antigravity und versuchen Sie es erneut."},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",
@@ -1227,6 +1240,8 @@ static constexpr I18nEntry kI18nCatalogDe[] = {
      L"nicht geändert."},
     {L"", L"Time until that quota resets under the number, instead of each quota’s bar.",
      L"Zeit bis zum Reset dieses Kontingents unter der Zahl, statt der Balken der einzelnen Kontingente."},
+    {L"", L"Timed out waiting for Google Antigravity detection.",
+     L"Zeitüberschreitung bei der Erkennung von Google Antigravity."},
     {L"", L"Translations are machine-made. Corrections are welcome as <link id=\"issues\">GitHub issues</link> or "
      L"pull requests.",
      L"Die Übersetzungen sind maschinell erstellt. Korrekturen sind als <link id=\"issues\">GitHub-Issues</link> "
@@ -1359,9 +1374,13 @@ static constexpr I18nEntry kI18nCatalogDe[] = {
     {L"account-error-alone", L"Unexpected response format", L"Unerwartetes Antwortformat"},
     {L"account-error-alone", L"Unexpected response format ({shape})", L"Unerwartetes Antwortformat ({shape})"},
     {L"account-error-alone", L"Unexpected token response", L"Unerwartete Token-Antwort"},
+    {L"account-state", L"Another account active", L"Anderes Konto aktiv"},
+    {L"account-state", L"Detecting…", L"Wird erkannt…"},
     {L"account-state", L"Hidden, not polled", L"Ausgeblendet, nicht abgefragt"},
     {L"account-state", L"Local app not running", L"Lokale App läuft nicht"},
+    {L"account-state", L"Local app not signed in", L"Lokale App nicht angemeldet"},
     {L"account-state", L"Local app running", L"Lokale App läuft"},
+    {L"account-state", L"Not bound", L"Nicht verknüpft"},
     {L"account-state", L"Sign-in needed", L"Anmeldung nötig"},
     {L"account-state", L"Signed in", L"Angemeldet"},
     {L"account-state", L"Signing in…", L"Anmeldung läuft…"},
@@ -1378,25 +1397,36 @@ static constexpr I18nEntry kI18nCatalogDe[] = {
     {L"add-account", L"Sign in with your browser", L"Anmeldung über Ihren Browser"},
     {L"add-account", L"Uses the signed-in Antigravity app or CLI",
      L"Verwendet die angemeldete Antigravity-App oder -CLI"},
+    {L"antigravity-binding", L"Active", L"Aktiv"},
+    {L"antigravity-binding", L"Active ({account})", L"Aktiv ({account})"},
+    {L"antigravity-binding", L"Any signed-in account", L"Beliebiges angemeldetes Konto"},
+    {L"antigravity-binding", L"Bound", L"Verknüpft"},
+    {L"antigravity-binding", L"Bound ({account})", L"Verknüpft ({account})"},
+    {L"antigravity-binding", L"Not bound", L"Nicht verknüpft"},
     {L"bar-mode", L"Remaining", L"Verbleibend"},
     {L"bar-mode", L"Used", L"Verbraucht"},
     {L"bar-style", L"Full track", L"Volle Spur"},
     {L"bar-style", L"Thin rail", L"Schmale Schiene"},
     {L"button", L"Add account", L"Konto hinzufügen"},
+    {L"button", L"Bind", L"Verknüpfen"},
+    {L"button", L"Bind to current", L"Mit aktuellem verknüpfen"},
     {L"button", L"Copied", L"Kopiert"},
     {L"button", L"Copy", L"Kopieren"},
     {L"button", L"Copy failed", L"Kopieren fehlgeschlagen"},
     {L"button", L"Custom...", L"Anpassen…"},
     {L"button", L"Delete history…", L"Verlauf löschen…"},
+    {L"button", L"Detecting…", L"Wird erkannt…"},
     {L"button", L"Enable recording", L"Aufzeichnung aktivieren"},
     {L"button", L"Open dashboard", L"Dashboard öffnen"},
     {L"button", L"Open folder", L"Ordner öffnen"},
     {L"button", L"Open usage history", L"Nutzungsverlauf öffnen"},
+    {L"button", L"Rebind", L"Neu verknüpfen"},
     {L"button", L"Remove account", L"Konto entfernen"},
     {L"button", L"Reset", L"Zurücksetzen"},
     {L"button", L"Sign in", L"Anmelden"},
     {L"button", L"Sign in again", L"Erneut anmelden"},
     {L"button", L"Sign out", L"Abmelden"},
+    {L"button", L"Unbind", L"Trennen"},
     {L"chart-axis", L"{value} cr", L"{value} cr"},
     {L"chart-key", L"Solid: current", L"Durchgezogen: aktuell"},
     {L"chart-key", L"Solid: current · Dashed: previous", L"Durchgezogen: aktuell · Gestrichelt: Vorwoche"},
@@ -1456,6 +1486,7 @@ static constexpr I18nEntry kI18nCatalogDe[] = {
     {L"dialog-button", L"Remove", L"Entfernen"},
     {L"dialog-caption", L"About these charts", L"Über diese Diagramme"},
     {L"dialog-caption", L"Account", L"Konto"},
+    {L"dialog-caption", L"Bind Antigravity account", L"Antigravity-Konto verknüpfen"},
     {L"dialog-caption", L"Clear all usage history", L"Gesamten Nutzungsverlauf löschen"},
     {L"dialog-caption", L"Delete account history", L"Kontoverlauf löschen"},
     {L"dialog-caption", L"Export all accounts — all meters, selected range (both weeks if comparing)",
@@ -2006,6 +2037,8 @@ static constexpr I18nEntry kI18nCatalogEs[] = {
     {L"", L"Bar style", L"Estilo de barra"},
     {L"", L"Bar text size", L"Tamaño del texto de las barras"},
     {L"", L"Bar thickness", L"Grosor de barra"},
+    {L"", L"Binds this entry and its usage history to one Google account. Required when tracking multiple Antigravity accounts.",
+     L"Vincula esta entrada y su historial de uso a una cuenta de Google. Necesario al seguir varias cuentas de Antigravity."},
     {L"", L"CSV export could not start; no file written.",
      L"No se pudo iniciar la exportación CSV; no se escribió ningún archivo."},
     {L"", L"CSV export failed (Windows error {code}). Existing destination unchanged.",
@@ -2021,6 +2054,7 @@ static constexpr I18nEntry kI18nCatalogEs[] = {
     {L"", L"Chart width", L"Ancho del gráfico"},
     {L"", L"Charts, statistics and CSV export from local samples, also while recording is off.",
      L"Gráficos, estadísticas y exportación CSV a partir de muestras locales, también con el registro desactivado."},
+    {L"", L"Choose which Google account to bind to \"{label}\"", L"Elige qué cuenta de Google vincular a «{label}»"},
     {L"", L"Claude logo", L"Logotipo de Claude"},
     {L"", L"Cloud poll interval", L"Intervalo de consulta en la nube"},
     {L"", L"Codex Spark, hidden model lanes such as gpt-reserve, and the Spark plan name in OpenAI details.",
@@ -2138,6 +2172,9 @@ static constexpr I18nEntry kI18nCatalogEs[] = {
     {L"", L"Gap after accounts", L"Separación tras las cuentas"},
     {L"", L"Gauge size", L"Tamaño del medidor"},
     {L"", L"Gauge thickness", L"Grosor del medidor"},
+    {L"", L"Google Antigravity is running, but no Google account is signed in.",
+     L"Google Antigravity está en ejecución, pero no hay ninguna cuenta de Google con sesión iniciada."},
+    {L"", L"Google account", L"Cuenta de Google"},
     {L"", L"Height in pixels; one pie per quota, smaller from the third on.",
      L"Alto en píxeles; un gráfico de sectores por cuota, más pequeño a partir del tercero."},
     {L"", L"Hidden accounts", L"Cuentas ocultas"},
@@ -2195,10 +2232,14 @@ static constexpr I18nEntry kI18nCatalogEs[] = {
     {L"", L"Material", L"Material"},
     {L"", L"Material, values, usage colors, status marks and flyout details.",
      L"Material, valores, colores de uso, marcas de estado y panel de detalles."},
+    {L"", L"Multiple signed-in Google Antigravity sessions are active on this PC.",
+     L"Hay varias sesiones iniciadas de Google Antigravity activas en este PC."},
     {L"", L"New samples arrive with each poll.", L"Llegan muestras nuevas con cada consulta."},
     {L"", L"No accounts support this view.", L"Ninguna cuenta admite esta vista."},
     {L"", L"No accounts to display.", L"No hay cuentas que mostrar."},
     {L"", L"No accounts yet", L"Aún no hay cuentas"},
+    {L"", L"No signed-in Google Antigravity app or CLI was found.",
+     L"No se encontró ninguna aplicación o CLI de Google Antigravity con sesión iniciada."},
     {L"", L"Not encrypted. Readings and opaque IDs, no tokens or labels. In the mod's Windhawk storage, which Windhawk "
           L"deletes, as far as it can, when it removes the mod.",
      L"Sin cifrar. Lecturas e ID opacos, sin tokens ni etiquetas. En el almacenamiento de Windhawk del mod, que "
@@ -2538,6 +2579,8 @@ static constexpr I18nEntry kI18nCatalogEs[] = {
     {L"", L"This change couldn't be saved.", L"No se pudo guardar este cambio."},
     {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
      L"Esta opción se basa en el número de pantalla. Selecciona una pantalla para mantener las barras en ese monitor."},
+    {L"", L"This entry is already bound to that Google account. Switch accounts in Antigravity and try again.",
+     L"Esta entrada ya está vinculada a esa cuenta de Google. Cambia de cuenta en Antigravity e inténtalo de nuevo."},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",
@@ -2558,6 +2601,8 @@ static constexpr I18nEntry kI18nCatalogEs[] = {
      L"espaciado. Las cuentas no cambian."},
     {L"", L"Time until that quota resets under the number, instead of each quota’s bar.",
      L"Tiempo hasta que esa cuota se reinicia, bajo el número, en lugar de la barra de cada cuota."},
+    {L"", L"Timed out waiting for Google Antigravity detection.",
+     L"Se agotó el tiempo de espera al detectar Google Antigravity."},
     {L"", L"Translations are machine-made. Corrections are welcome as <link id=\"issues\">GitHub issues</link> or "
      L"pull requests.",
      L"Las traducciones son automáticas. Puedes enviar correcciones como <link id=\"issues\">incidencias en "
@@ -2689,9 +2734,13 @@ static constexpr I18nEntry kI18nCatalogEs[] = {
     {L"account-error-alone", L"Unexpected response format", L"Formato de respuesta inesperado"},
     {L"account-error-alone", L"Unexpected response format ({shape})", L"Formato de respuesta inesperado ({shape})"},
     {L"account-error-alone", L"Unexpected token response", L"Respuesta de token inesperada"},
+    {L"account-state", L"Another account active", L"Otra cuenta activa"},
+    {L"account-state", L"Detecting…", L"Detectando…"},
     {L"account-state", L"Hidden, not polled", L"Oculta, sin consultar"},
     {L"account-state", L"Local app not running", L"Aplicación local detenida"},
+    {L"account-state", L"Local app not signed in", L"Aplicación local sin sesión iniciada"},
     {L"account-state", L"Local app running", L"Aplicación local en ejecución"},
+    {L"account-state", L"Not bound", L"Sin vincular"},
     {L"account-state", L"Sign-in needed", L"Se requiere iniciar sesión"},
     {L"account-state", L"Signed in", L"Sesión iniciada"},
     {L"account-state", L"Signing in…", L"Iniciando sesión…"},
@@ -2710,25 +2759,36 @@ static constexpr I18nEntry kI18nCatalogEs[] = {
     {L"add-account", L"Sign in with your browser", L"Inicia sesión en tu navegador"},
     {L"add-account", L"Uses the signed-in Antigravity app or CLI",
      L"Usa la aplicación o CLI de Antigravity con la sesión iniciada"},
+    {L"antigravity-binding", L"Active", L"Activa"},
+    {L"antigravity-binding", L"Active ({account})", L"Activa ({account})"},
+    {L"antigravity-binding", L"Any signed-in account", L"Cualquier cuenta con sesión iniciada"},
+    {L"antigravity-binding", L"Bound", L"Vinculada"},
+    {L"antigravity-binding", L"Bound ({account})", L"Vinculada ({account})"},
+    {L"antigravity-binding", L"Not bound", L"Sin vincular"},
     {L"bar-mode", L"Remaining", L"Restante"},
     {L"bar-mode", L"Used", L"Usado"},
     {L"bar-style", L"Full track", L"Pista completa"},
     {L"bar-style", L"Thin rail", L"Riel fino"},
     {L"button", L"Add account", L"Agregar cuenta"},
+    {L"button", L"Bind", L"Vincular"},
+    {L"button", L"Bind to current", L"Vincular a la actual"},
     {L"button", L"Copied", L"Copiado"},
     {L"button", L"Copy", L"Copiar"},
     {L"button", L"Copy failed", L"Error al copiar"},
     {L"button", L"Custom...", L"Personalizar…"},
     {L"button", L"Delete history…", L"Eliminar historial…"},
+    {L"button", L"Detecting…", L"Detectando…"},
     {L"button", L"Enable recording", L"Activar registro"},
     {L"button", L"Open dashboard", L"Abrir panel web"},
     {L"button", L"Open folder", L"Abrir carpeta"},
     {L"button", L"Open usage history", L"Abrir historial de uso"},
+    {L"button", L"Rebind", L"Volver a vincular"},
     {L"button", L"Remove account", L"Quitar cuenta"},
     {L"button", L"Reset", L"Restablecer"},
     {L"button", L"Sign in", L"Iniciar sesión"},
     {L"button", L"Sign in again", L"Volver a iniciar sesión"},
     {L"button", L"Sign out", L"Cerrar sesión"},
+    {L"button", L"Unbind", L"Desvincular"},
     {L"chart-axis", L"{value} cr", L"{value}\u00A0cr"},
     {L"chart-key", L"Solid: current", L"Continua: actual"},
     {L"chart-key", L"Solid: current · Dashed: previous", L"Continua: actual · Discontinua: anterior"},
@@ -2787,6 +2847,7 @@ static constexpr I18nEntry kI18nCatalogEs[] = {
     {L"dialog-button", L"Remove", L"Quitar"},
     {L"dialog-caption", L"About these charts", L"Acerca de estos gráficos"},
     {L"dialog-caption", L"Account", L"Cuenta"},
+    {L"dialog-caption", L"Bind Antigravity account", L"Vincular cuenta de Antigravity"},
     {L"dialog-caption", L"Clear all usage history", L"Borrar todo el historial de uso"},
     {L"dialog-caption", L"Delete account history", L"Eliminar historial de la cuenta"},
     {L"dialog-caption", L"Export all accounts — all meters, selected range (both weeks if comparing)",
@@ -3345,6 +3406,8 @@ static constexpr I18nEntry kI18nCatalogFr[] = {
     {L"", L"Bar style", L"Style de barre"},
     {L"", L"Bar text size", L"Taille du texte des barres"},
     {L"", L"Bar thickness", L"Épaisseur des barres"},
+    {L"", L"Binds this entry and its usage history to one Google account. Required when tracking multiple Antigravity accounts.",
+     L"Lie cette entrée et son historique d’utilisation à un compte Google. Requis pour suivre plusieurs comptes Antigravity."},
     {L"", L"CSV export could not start; no file written.",
      L"Impossible de lancer l’export CSV\u202F; aucun fichier n’a été écrit."},
     {L"", L"CSV export failed (Windows error {code}). Existing destination unchanged.",
@@ -3362,6 +3425,8 @@ static constexpr I18nEntry kI18nCatalogFr[] = {
     {L"", L"Charts, statistics and CSV export from local samples, also while recording is off.",
      L"Graphiques, statistiques et export CSV à partir des échantillons locaux, même quand l’enregistrement est "
      L"désactivé."},
+    {L"", L"Choose which Google account to bind to \"{label}\"",
+     L"Choisir le compte Google à lier à «\u202F{label}\u202F»"},
     {L"", L"Claude logo", L"Logo Claude"},
     {L"", L"Cloud poll interval", L"Intervalle d’interrogation cloud"},
     {L"", L"Codex Spark, hidden model lanes such as gpt-reserve, and the Spark plan name in OpenAI details.",
@@ -3484,6 +3549,9 @@ static constexpr I18nEntry kI18nCatalogFr[] = {
     {L"", L"Gap after accounts", L"Espace après les comptes"},
     {L"", L"Gauge size", L"Taille de la jauge"},
     {L"", L"Gauge thickness", L"Épaisseur de la jauge"},
+    {L"", L"Google Antigravity is running, but no Google account is signed in.",
+     L"Google Antigravity est en cours d’exécution, mais aucun compte Google n’est connecté."},
+    {L"", L"Google account", L"Compte Google"},
     {L"", L"Height in pixels; one pie per quota, smaller from the third on.",
      L"Hauteur en pixels\u202F; un disque par quota, plus petit à partir du troisième."},
     {L"", L"Hidden accounts", L"Comptes masqués"},
@@ -3541,10 +3609,14 @@ static constexpr I18nEntry kI18nCatalogFr[] = {
     {L"", L"Material", L"Matériau"},
     {L"", L"Material, values, usage colors, status marks and flyout details.",
      L"Matériau, valeurs, couleurs d’utilisation, signalements d’état et détails du volet."},
+    {L"", L"Multiple signed-in Google Antigravity sessions are active on this PC.",
+     L"Plusieurs sessions Google Antigravity connectées sont actives sur ce PC."},
     {L"", L"New samples arrive with each poll.", L"De nouveaux échantillons arrivent à chaque interrogation."},
     {L"", L"No accounts support this view.", L"Aucun compte ne prend en charge cette vue."},
     {L"", L"No accounts to display.", L"Aucun compte à afficher."},
     {L"", L"No accounts yet", L"Aucun compte pour l’instant"},
+    {L"", L"No signed-in Google Antigravity app or CLI was found.",
+     L"Aucune application ou CLI Google Antigravity connectée n’a été trouvée."},
     {L"", L"Not encrypted. Readings and opaque IDs, no tokens or labels. In the mod's Windhawk storage, which Windhawk "
           L"deletes, as far as it can, when it removes the mod.",
      L"Non chiffré. Relevés et ID opaques, sans jetons ni libellés. Dans le stockage Windhawk du mod, que Windhawk "
@@ -3889,6 +3961,8 @@ static constexpr I18nEntry kI18nCatalogFr[] = {
     {L"", L"This change couldn't be saved.", L"Cette modification n’a pas pu être enregistrée."},
     {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
      L"Ce choix dépend du numéro d’écran. Sélectionnez un écran pour que les barres restent sur ce moniteur."},
+    {L"", L"This entry is already bound to that Google account. Switch accounts in Antigravity and try again.",
+     L"Cette entrée est déjà liée à ce compte Google. Changez de compte dans Antigravity et réessayez."},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",
@@ -3909,6 +3983,8 @@ static constexpr I18nEntry kI18nCatalogFr[] = {
      L"espacement. Les comptes ne sont pas modifiés."},
     {L"", L"Time until that quota resets under the number, instead of each quota’s bar.",
      L"Le temps restant avant la réinitialisation de ce quota, sous le nombre, au lieu de la barre de chaque quota."},
+    {L"", L"Timed out waiting for Google Antigravity detection.",
+     L"Délai dépassé lors de la détection de Google Antigravity."},
     {L"", L"Translations are machine-made. Corrections are welcome as <link id=\"issues\">GitHub issues</link> or "
      L"pull requests.",
      L"Les traductions sont automatiques. Les corrections sont les bienvenues sous forme d’<link "
@@ -4037,9 +4113,13 @@ static constexpr I18nEntry kI18nCatalogFr[] = {
     {L"account-error-alone", L"Unexpected response format", L"Format de réponse inattendu"},
     {L"account-error-alone", L"Unexpected response format ({shape})", L"Format de réponse inattendu ({shape})"},
     {L"account-error-alone", L"Unexpected token response", L"Réponse de jeton inattendue"},
+    {L"account-state", L"Another account active", L"Autre compte actif"},
+    {L"account-state", L"Detecting…", L"Détection…"},
     {L"account-state", L"Hidden, not polled", L"Masqué, non interrogé"},
     {L"account-state", L"Local app not running", L"Application locale non lancée"},
+    {L"account-state", L"Local app not signed in", L"Application locale non connectée"},
     {L"account-state", L"Local app running", L"Application locale lancée"},
+    {L"account-state", L"Not bound", L"Non lié"},
     {L"account-state", L"Sign-in needed", L"Connexion requise"},
     {L"account-state", L"Signed in", L"Connecté"},
     {L"account-state", L"Signing in…", L"Connexion en cours…"},
@@ -4060,25 +4140,36 @@ static constexpr I18nEntry kI18nCatalogFr[] = {
     {L"add-account", L"Sign in with your browser", L"Connexion via votre navigateur"},
     {L"add-account", L"Uses the signed-in Antigravity app or CLI",
      L"Utilise l’application ou la CLI Antigravity connectée"},
+    {L"antigravity-binding", L"Active", L"Actif"},
+    {L"antigravity-binding", L"Active ({account})", L"Actif ({account})"},
+    {L"antigravity-binding", L"Any signed-in account", L"Tout compte connecté"},
+    {L"antigravity-binding", L"Bound", L"Lié"},
+    {L"antigravity-binding", L"Bound ({account})", L"Lié ({account})"},
+    {L"antigravity-binding", L"Not bound", L"Non lié"},
     {L"bar-mode", L"Remaining", L"Restant"},
     {L"bar-mode", L"Used", L"Utilisé"},
     {L"bar-style", L"Full track", L"Piste complète"},
     {L"bar-style", L"Thin rail", L"Rail fin"},
     {L"button", L"Add account", L"Ajouter un compte"},
+    {L"button", L"Bind", L"Lier"},
+    {L"button", L"Bind to current", L"Lier au compte actif"},
     {L"button", L"Copied", L"Copié"},
     {L"button", L"Copy", L"Copier"},
     {L"button", L"Copy failed", L"Échec de la copie"},
     {L"button", L"Custom...", L"Personnaliser…"},
     {L"button", L"Delete history…", L"Supprimer l’historique…"},
+    {L"button", L"Detecting…", L"Détection…"},
     {L"button", L"Enable recording", L"Activer l’enregistrement"},
     {L"button", L"Open dashboard", L"Tableau de bord"},
     {L"button", L"Open folder", L"Ouvrir le dossier"},
     {L"button", L"Open usage history", L"Ouvrir l’historique"},
+    {L"button", L"Rebind", L"Relier"},
     {L"button", L"Remove account", L"Retirer le compte"},
     {L"button", L"Reset", L"Réinitialiser"},
     {L"button", L"Sign in", L"Se connecter"},
     {L"button", L"Sign in again", L"Se reconnecter"},
     {L"button", L"Sign out", L"Se déconnecter"},
+    {L"button", L"Unbind", L"Délier"},
     {L"chart-axis", L"{value} cr", L"{value}\u00A0cr"},
     {L"chart-key", L"Solid: current", L"Trait plein\u202F: période actuelle"},
     {L"chart-key", L"Solid: current · Dashed: previous",
@@ -4139,6 +4230,7 @@ static constexpr I18nEntry kI18nCatalogFr[] = {
     {L"dialog-button", L"Remove", L"Retirer"},
     {L"dialog-caption", L"About these charts", L"À propos de ces graphiques"},
     {L"dialog-caption", L"Account", L"Compte"},
+    {L"dialog-caption", L"Bind Antigravity account", L"Lier un compte Antigravity"},
     {L"dialog-caption", L"Clear all usage history", L"Effacer tout l’historique d’utilisation"},
     {L"dialog-caption", L"Delete account history", L"Supprimer l’historique du compte"},
     {L"dialog-caption", L"Export all accounts — all meters, selected range (both weeks if comparing)",
@@ -4682,6 +4774,8 @@ static constexpr I18nEntry kI18nCatalogJa[] = {
     {L"", L"Bar style", L"バーのスタイル"},
     {L"", L"Bar text size", L"バーの文字サイズ"},
     {L"", L"Bar thickness", L"バーの太さ"},
+    {L"", L"Binds this entry and its usage history to one Google account. Required when tracking multiple Antigravity accounts.",
+     L"このエントリと使用履歴を 1 つの Google アカウントに紐付けます。複数の Antigravity アカウントを追跡する場合に必要です。"},
     {L"", L"CSV export could not start; no file written.", L"CSV エクスポートを開始できませんでした。ファイルは書き込まれていません。"},
     {L"", L"CSV export failed (Windows error {code}). Existing destination unchanged.",
      L"CSV エクスポートに失敗しました (Windows エラー {code})。既存の保存先ファイルは変更されていません。"},
@@ -4695,6 +4789,7 @@ static constexpr I18nEntry kI18nCatalogJa[] = {
     {L"", L"Chart width", L"グラフの幅"},
     {L"", L"Charts, statistics and CSV export from local samples, also while recording is off.",
      L"ローカルのサンプルからのグラフ、統計、CSV エクスポート。記録がオフでも使えます。"},
+    {L"", L"Choose which Google account to bind to \"{label}\"", L"「{label}」に紐付ける Google アカウントを選択"},
     {L"", L"Claude logo", L"Claude のロゴ"},
     {L"", L"Cloud poll interval", L"クラウドのポーリング間隔"},
     {L"", L"Codex Spark, hidden model lanes such as gpt-reserve, and the Spark plan name in OpenAI details.",
@@ -4788,6 +4883,9 @@ static constexpr I18nEntry kI18nCatalogJa[] = {
     {L"", L"Gap after accounts", L"アカウントの後の間隔"},
     {L"", L"Gauge size", L"ゲージのサイズ"},
     {L"", L"Gauge thickness", L"ゲージの太さ"},
+    {L"", L"Google Antigravity is running, but no Google account is signed in.",
+     L"Google Antigravity は実行中ですが、Google アカウントにサインインしていません。"},
+    {L"", L"Google account", L"Google アカウント"},
     {L"", L"Height in pixels; one pie per quota, smaller from the third on.",
      L"高さ (ピクセル単位)。クォータごとに円グラフが 1 つで、3 つ目以降は小さくなります。"},
     {L"", L"Hidden accounts", L"非表示のアカウント"},
@@ -4835,10 +4933,14 @@ static constexpr I18nEntry kI18nCatalogJa[] = {
      L"バーの横とタイル上でこのアカウントを示します。［ラベル］では、バーにラベル、タイルに短いテキストを表示します。番号バッジは、同じプロバイダーのアカウントが複数あるとき (非表示のものを含む) に表示されます。"},
     {L"", L"Material", L"素材"},
     {L"", L"Material, values, usage colors, status marks and flyout details.", L"素材、値、使用量の色、ステータスの表示、詳細フライアウト。"},
+    {L"", L"Multiple signed-in Google Antigravity sessions are active on this PC.",
+     L"この PC では複数のサインイン済み Google Antigravity セッションがアクティブです。"},
     {L"", L"New samples arrive with each poll.", L"ポーリングのたびに新しいサンプルが追加されます。"},
     {L"", L"No accounts support this view.", L"このビューに対応しているアカウントはありません。"},
     {L"", L"No accounts to display.", L"表示するアカウントはありません。"},
     {L"", L"No accounts yet", L"アカウントはまだありません"},
+    {L"", L"No signed-in Google Antigravity app or CLI was found.",
+     L"サインイン済みの Google Antigravity アプリまたは CLI が見つかりませんでした。"},
     {L"", L"Not encrypted. Readings and opaque IDs, no tokens or labels. In the mod's Windhawk storage, which Windhawk "
           L"deletes, as far as it can, when it removes the mod.",
      L"暗号化されていません。測定値と不透明な ID のみで、トークンやラベルは含みません。Mod の Windhawk ストレージ内にあり、Windhawk が Mod を削除するときに可能な範囲で削除されます。"},
@@ -5101,6 +5203,8 @@ static constexpr I18nEntry kI18nCatalogJa[] = {
     {L"", L"This change couldn't be saved.", L"この変更を保存できませんでした。"},
     {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
      L"現在はディスプレイ番号に従って表示されます。特定のモニターに固定するには、ディスプレイを選択してください。"},
+    {L"", L"This entry is already bound to that Google account. Switch accounts in Antigravity and try again.",
+     L"このエントリはすでにその Google アカウントに紐付けられています。Antigravity でアカウントを切り替えてからもう一度お試しください。"},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",
@@ -5116,6 +5220,7 @@ static constexpr I18nEntry kI18nCatalogJa[] = {
      L"タイル スタイル、バーのスタイル、サイズ、識別表示、バーのテキスト、ペース マーカー、位置、間隔。アカウントは変更されません。"},
     {L"", L"Time until that quota resets under the number, instead of each quota’s bar.",
      L"各クォータのバーの代わりに、そのクォータのリセットまでの時間を数値の下に表示します。"},
+    {L"", L"Timed out waiting for Google Antigravity detection.", L"Google Antigravity の検出がタイムアウトしました。"},
     {L"", L"Translations are machine-made. Corrections are welcome as <link id=\"issues\">GitHub issues</link> or "
      L"pull requests.",
      L"翻訳は機械翻訳です。修正は <link id=\"issues\">GitHub の Issue</link> またはプル リクエストでお寄せください。"},
@@ -5222,9 +5327,13 @@ static constexpr I18nEntry kI18nCatalogJa[] = {
     {L"account-error-alone", L"Unexpected response format", L"予期しない応答形式"},
     {L"account-error-alone", L"Unexpected response format ({shape})", L"予期しない応答形式 ({shape})"},
     {L"account-error-alone", L"Unexpected token response", L"予期しないトークン応答"},
+    {L"account-state", L"Another account active", L"別のアカウントがアクティブ"},
+    {L"account-state", L"Detecting…", L"検出中…"},
     {L"account-state", L"Hidden, not polled", L"非表示、ポーリングなし"},
     {L"account-state", L"Local app not running", L"ローカル アプリが実行されていません"},
+    {L"account-state", L"Local app not signed in", L"ローカル アプリ未サインイン"},
     {L"account-state", L"Local app running", L"ローカル アプリ実行中"},
+    {L"account-state", L"Not bound", L"未紐付け"},
     {L"account-state", L"Sign-in needed", L"サインインが必要です"},
     {L"account-state", L"Signed in", L"サインイン済み"},
     {L"account-state", L"Signing in…", L"サインイン中…"},
@@ -5239,25 +5348,36 @@ static constexpr I18nEntry kI18nCatalogJa[] = {
     {L"add-account", L"Sign in with an API key from the OpenCode console", L"OpenCode コンソールの API キーでサインイン"},
     {L"add-account", L"Sign in with your browser", L"ブラウザーでサインイン"},
     {L"add-account", L"Uses the signed-in Antigravity app or CLI", L"サインイン済みの Antigravity アプリまたは CLI を使用"},
+    {L"antigravity-binding", L"Active", L"アクティブ"},
+    {L"antigravity-binding", L"Active ({account})", L"アクティブ ({account})"},
+    {L"antigravity-binding", L"Any signed-in account", L"サインイン中の任意のアカウント"},
+    {L"antigravity-binding", L"Bound", L"紐付け済み"},
+    {L"antigravity-binding", L"Bound ({account})", L"紐付け済み ({account})"},
+    {L"antigravity-binding", L"Not bound", L"未紐付け"},
     {L"bar-mode", L"Remaining", L"残量"},
     {L"bar-mode", L"Used", L"使用量"},
     {L"bar-style", L"Full track", L"フル トラック"},
     {L"bar-style", L"Thin rail", L"細いレール"},
     {L"button", L"Add account", L"アカウントを追加"},
+    {L"button", L"Bind", L"紐付け"},
+    {L"button", L"Bind to current", L"現在のアカウントに紐付け"},
     {L"button", L"Copied", L"コピーしました"},
     {L"button", L"Copy", L"コピー"},
     {L"button", L"Copy failed", L"コピーできませんでした"},
     {L"button", L"Custom...", L"カスタム…"},
     {L"button", L"Delete history…", L"履歴を削除…"},
+    {L"button", L"Detecting…", L"検出中…"},
     {L"button", L"Enable recording", L"記録を有効にする"},
     {L"button", L"Open dashboard", L"ダッシュボードを開く"},
     {L"button", L"Open folder", L"フォルダーを開く"},
     {L"button", L"Open usage history", L"使用履歴を開く"},
+    {L"button", L"Rebind", L"再紐付け"},
     {L"button", L"Remove account", L"アカウントを削除"},
     {L"button", L"Reset", L"リセット"},
     {L"button", L"Sign in", L"サインイン"},
     {L"button", L"Sign in again", L"再度サインイン"},
     {L"button", L"Sign out", L"サインアウト"},
+    {L"button", L"Unbind", L"紐付け解除"},
     {L"chart-axis", L"{value} cr", L"{value} cr"},
     {L"chart-key", L"Solid: current", L"実線: 現在"},
     {L"chart-key", L"Solid: current · Dashed: previous", L"実線: 現在 · 破線: 前週"},
@@ -5316,6 +5436,7 @@ static constexpr I18nEntry kI18nCatalogJa[] = {
     {L"dialog-button", L"Remove", L"削除"},
     {L"dialog-caption", L"About these charts", L"グラフについて"},
     {L"dialog-caption", L"Account", L"アカウント"},
+    {L"dialog-caption", L"Bind Antigravity account", L"Antigravity アカウントの紐付け"},
     {L"dialog-caption", L"Clear all usage history", L"すべての使用履歴の消去"},
     {L"dialog-caption", L"Delete account history", L"アカウントの履歴の削除"},
     {L"dialog-caption", L"Export all accounts — all meters, selected range (both weeks if comparing)",
@@ -5842,6 +5963,8 @@ static constexpr I18nEntry kI18nCatalogPtBr[] = {
     {L"", L"Bar style", L"Estilo de barra"},
     {L"", L"Bar text size", L"Tamanho do texto da barra"},
     {L"", L"Bar thickness", L"Espessura da barra"},
+    {L"", L"Binds this entry and its usage history to one Google account. Required when tracking multiple Antigravity accounts.",
+     L"Vincula esta entrada e seu histórico de uso a uma conta do Google. Obrigatório ao acompanhar várias contas do Antigravity."},
     {L"", L"CSV export could not start; no file written.",
      L"Não foi possível iniciar a exportação CSV; nenhum arquivo foi gravado."},
     {L"", L"CSV export failed (Windows error {code}). Existing destination unchanged.",
@@ -5858,6 +5981,7 @@ static constexpr I18nEntry kI18nCatalogPtBr[] = {
     {L"", L"Chart width", L"Largura do gráfico"},
     {L"", L"Charts, statistics and CSV export from local samples, also while recording is off.",
      L"Gráficos, estatísticas e exportação CSV a partir de amostras locais, mesmo com o registro desativado."},
+    {L"", L"Choose which Google account to bind to \"{label}\"", L"Escolha qual conta do Google vincular a “{label}”"},
     {L"", L"Claude logo", L"Logo do Claude"},
     {L"", L"Cloud poll interval", L"Intervalo de consulta na nuvem"},
     {L"", L"Codex Spark, hidden model lanes such as gpt-reserve, and the Spark plan name in OpenAI details.",
@@ -5976,6 +6100,9 @@ static constexpr I18nEntry kI18nCatalogPtBr[] = {
     {L"", L"Gap after accounts", L"Espaço após as contas"},
     {L"", L"Gauge size", L"Tamanho do medidor"},
     {L"", L"Gauge thickness", L"Espessura do medidor"},
+    {L"", L"Google Antigravity is running, but no Google account is signed in.",
+     L"O Google Antigravity está em execução, mas nenhuma conta do Google está conectada."},
+    {L"", L"Google account", L"Conta do Google"},
     {L"", L"Height in pixels; one pie per quota, smaller from the third on.",
      L"Altura em pixels; uma pizza por cota, menores a partir da terceira."},
     {L"", L"Hidden accounts", L"Contas ocultas"},
@@ -6031,10 +6158,14 @@ static constexpr I18nEntry kI18nCatalogPtBr[] = {
     {L"", L"Material", L"Material"},
     {L"", L"Material, values, usage colors, status marks and flyout details.",
      L"Material, valores, cores de uso, marcas de status e detalhes do painel."},
+    {L"", L"Multiple signed-in Google Antigravity sessions are active on this PC.",
+     L"Várias sessões conectadas do Google Antigravity estão ativas neste PC."},
     {L"", L"New samples arrive with each poll.", L"Novas amostras chegam a cada consulta."},
     {L"", L"No accounts support this view.", L"Nenhuma conta é compatível com esta visualização."},
     {L"", L"No accounts to display.", L"Nenhuma conta para exibir."},
     {L"", L"No accounts yet", L"Nenhuma conta ainda"},
+    {L"", L"No signed-in Google Antigravity app or CLI was found.",
+     L"Nenhum aplicativo ou CLI conectado do Google Antigravity foi encontrado."},
     {L"", L"Not encrypted. Readings and opaque IDs, no tokens or labels. In the mod's Windhawk storage, which Windhawk "
           L"deletes, as far as it can, when it removes the mod.",
      L"Não criptografado. Leituras e IDs opacos, sem tokens nem rótulos. No armazenamento do Windhawk do mod, que o "
@@ -6370,6 +6501,8 @@ static constexpr I18nEntry kI18nCatalogPtBr[] = {
     {L"", L"This change couldn't be saved.", L"Não foi possível salvar esta alteração."},
     {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
      L"Esta escolha usa o número da tela. Selecione uma tela para manter as barras nesse monitor."},
+    {L"", L"This entry is already bound to that Google account. Switch accounts in Antigravity and try again.",
+     L"Esta entrada já está vinculada a essa conta do Google. Troque de conta no Antigravity e tente novamente."},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",
@@ -6388,6 +6521,8 @@ static constexpr I18nEntry kI18nCatalogPtBr[] = {
      L"espaçamento. As contas não são alteradas."},
     {L"", L"Time until that quota resets under the number, instead of each quota’s bar.",
      L"Tempo até o reinício dessa cota sob o número, em vez da barra de cada cota."},
+    {L"", L"Timed out waiting for Google Antigravity detection.",
+     L"Tempo esgotado aguardando a detecção do Google Antigravity."},
     {L"", L"Translations are machine-made. Corrections are welcome as <link id=\"issues\">GitHub issues</link> or "
      L"pull requests.",
      L"As traduções são automáticas. Correções são bem-vindas como <link id=\"issues\">issues no GitHub</link> ou "
@@ -6512,9 +6647,13 @@ static constexpr I18nEntry kI18nCatalogPtBr[] = {
     {L"account-error-alone", L"Unexpected response format", L"Formato de resposta inesperado"},
     {L"account-error-alone", L"Unexpected response format ({shape})", L"Formato de resposta inesperado ({shape})"},
     {L"account-error-alone", L"Unexpected token response", L"Resposta de token inesperada"},
+    {L"account-state", L"Another account active", L"Outra conta ativa"},
+    {L"account-state", L"Detecting…", L"Detectando…"},
     {L"account-state", L"Hidden, not polled", L"Oculta, sem consulta"},
     {L"account-state", L"Local app not running", L"App local não está em execução"},
+    {L"account-state", L"Local app not signed in", L"App local sem sessão iniciada"},
     {L"account-state", L"Local app running", L"App local em execução"},
+    {L"account-state", L"Not bound", L"Não vinculada"},
     {L"account-state", L"Sign-in needed", L"É preciso entrar"},
     {L"account-state", L"Signed in", L"Conectado"},
     {L"account-state", L"Signing in…", L"Entrando…"},
@@ -6532,25 +6671,36 @@ static constexpr I18nEntry kI18nCatalogPtBr[] = {
      L"Entre com uma chave de API do console do OpenCode"},
     {L"add-account", L"Sign in with your browser", L"Entre pelo navegador"},
     {L"add-account", L"Uses the signed-in Antigravity app or CLI", L"Usa o app ou a CLI do Antigravity conectados"},
+    {L"antigravity-binding", L"Active", L"Ativa"},
+    {L"antigravity-binding", L"Active ({account})", L"Ativa ({account})"},
+    {L"antigravity-binding", L"Any signed-in account", L"Qualquer conta conectada"},
+    {L"antigravity-binding", L"Bound", L"Vinculada"},
+    {L"antigravity-binding", L"Bound ({account})", L"Vinculada ({account})"},
+    {L"antigravity-binding", L"Not bound", L"Não vinculada"},
     {L"bar-mode", L"Remaining", L"Restante"},
     {L"bar-mode", L"Used", L"Usado"},
     {L"bar-style", L"Full track", L"Trilha completa"},
     {L"bar-style", L"Thin rail", L"Trilho fino"},
     {L"button", L"Add account", L"Adicionar conta"},
+    {L"button", L"Bind", L"Vincular"},
+    {L"button", L"Bind to current", L"Vincular à atual"},
     {L"button", L"Copied", L"Copiado"},
     {L"button", L"Copy", L"Copiar"},
     {L"button", L"Copy failed", L"Falha ao copiar"},
     {L"button", L"Custom...", L"Personalizar…"},
     {L"button", L"Delete history…", L"Excluir histórico…"},
+    {L"button", L"Detecting…", L"Detectando…"},
     {L"button", L"Enable recording", L"Ativar registro"},
     {L"button", L"Open dashboard", L"Abrir painel de uso"},
     {L"button", L"Open folder", L"Abrir pasta"},
     {L"button", L"Open usage history", L"Abrir histórico de uso"},
+    {L"button", L"Rebind", L"Revincular"},
     {L"button", L"Remove account", L"Remover conta"},
     {L"button", L"Reset", L"Redefinir"},
     {L"button", L"Sign in", L"Entrar"},
     {L"button", L"Sign in again", L"Entrar novamente"},
     {L"button", L"Sign out", L"Sair"},
+    {L"button", L"Unbind", L"Desvincular"},
     {L"chart-axis", L"{value} cr", L"{value}\u00A0cr"},
     {L"chart-key", L"Solid: current", L"Contínua: atual"},
     {L"chart-key", L"Solid: current · Dashed: previous", L"Contínua: atual · Tracejada: anterior"},
@@ -6609,6 +6759,7 @@ static constexpr I18nEntry kI18nCatalogPtBr[] = {
     {L"dialog-button", L"Remove", L"Remover"},
     {L"dialog-caption", L"About these charts", L"Sobre estes gráficos"},
     {L"dialog-caption", L"Account", L"Conta"},
+    {L"dialog-caption", L"Bind Antigravity account", L"Vincular conta do Antigravity"},
     {L"dialog-caption", L"Clear all usage history", L"Limpar todo o histórico de uso"},
     {L"dialog-caption", L"Delete account history", L"Excluir histórico da conta"},
     {L"dialog-caption", L"Export all accounts — all meters, selected range (both weeks if comparing)",
@@ -7166,6 +7317,8 @@ static constexpr I18nEntry kI18nCatalogRu[] = {
     {L"", L"Bar style", L"Стиль полос"},
     {L"", L"Bar text size", L"Размер текста на полосах"},
     {L"", L"Bar thickness", L"Толщина полосы"},
+    {L"", L"Binds this entry and its usage history to one Google account. Required when tracking multiple Antigravity accounts.",
+     L"Привязывает эту запись и её историю использования к одному аккаунту Google. Требуется при отслеживании нескольких аккаунтов Antigravity."},
     {L"", L"CSV export could not start; no file written.", L"Не удалось начать экспорт в CSV; файл не записан."},
     {L"", L"CSV export failed (Windows error {code}). Existing destination unchanged.",
      L"Сбой экспорта в CSV (ошибка Windows {code}). Существующий файл назначения не изменён."},
@@ -7180,6 +7333,7 @@ static constexpr I18nEntry kI18nCatalogRu[] = {
     {L"", L"Chart width", L"Ширина графика"},
     {L"", L"Charts, statistics and CSV export from local samples, also while recording is off.",
      L"Графики, статистика и экспорт в CSV по локальным замерам, даже когда запись выключена."},
+    {L"", L"Choose which Google account to bind to \"{label}\"", L"Выберите аккаунт Google для привязки к «{label}»"},
     {L"", L"Claude logo", L"Логотип Claude"},
     {L"", L"Cloud poll interval", L"Интервал опроса облака"},
     {L"", L"Codex Spark, hidden model lanes such as gpt-reserve, and the Spark plan name in OpenAI details.",
@@ -7297,6 +7451,9 @@ static constexpr I18nEntry kI18nCatalogRu[] = {
     {L"", L"Gap after accounts", L"Отступ после аккаунтов"},
     {L"", L"Gauge size", L"Размер шкалы"},
     {L"", L"Gauge thickness", L"Толщина шкалы"},
+    {L"", L"Google Antigravity is running, but no Google account is signed in.",
+     L"Google Antigravity запущен, но вход в аккаунт Google не выполнен."},
+    {L"", L"Google account", L"Аккаунт Google"},
     {L"", L"Height in pixels; one pie per quota, smaller from the third on.",
      L"Высота в пикселях; по одной диаграмме на квоту, начиная с третьей — меньше."},
     {L"", L"Hidden accounts", L"Скрытые аккаунты"},
@@ -7352,10 +7509,14 @@ static constexpr I18nEntry kI18nCatalogRu[] = {
     {L"", L"Material", L"Материал"},
     {L"", L"Material, values, usage colors, status marks and flyout details.",
      L"Материал, значения, цвета использования, отметки состояния и панель сведений."},
+    {L"", L"Multiple signed-in Google Antigravity sessions are active on this PC.",
+     L"На этом ПК активно несколько сеансов Google Antigravity с выполненным входом."},
     {L"", L"New samples arrive with each poll.", L"Новые замеры поступают при каждом опросе."},
     {L"", L"No accounts support this view.", L"Ни один аккаунт не поддерживает этот вид."},
     {L"", L"No accounts to display.", L"Нет аккаунтов для отображения."},
     {L"", L"No accounts yet", L"Аккаунтов пока нет"},
+    {L"", L"No signed-in Google Antigravity app or CLI was found.",
+     L"Не найдено запущенного приложения или CLI Google Antigravity с выполненным входом."},
     {L"", L"Not encrypted. Readings and opaque IDs, no tokens or labels. In the mod's Windhawk storage, which Windhawk "
           L"deletes, as far as it can, when it removes the mod.",
      L"Не зашифровано. Замеры и обезличенные идентификаторы, без токенов и меток. В хранилище мода в Windhawk, которое "
@@ -7685,6 +7846,8 @@ static constexpr I18nEntry kI18nCatalogRu[] = {
     {L"", L"This change couldn't be saved.", L"Не удалось сохранить это изменение."},
     {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
      L"Сейчас используется номер экрана. Выберите экран, чтобы закрепить полосы за конкретным монитором."},
+    {L"", L"This entry is already bound to that Google account. Switch accounts in Antigravity and try again.",
+     L"Эта запись уже привязана к этому аккаунту Google. Переключите аккаунт в Antigravity и повторите попытку."},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",
@@ -7705,6 +7868,8 @@ static constexpr I18nEntry kI18nCatalogRu[] = {
      L"Аккаунты не изменяются."},
     {L"", L"Time until that quota resets under the number, instead of each quota’s bar.",
      L"Время до сброса этой квоты под числом вместо полос каждой квоты."},
+    {L"", L"Timed out waiting for Google Antigravity detection.",
+     L"Превышено время ожидания обнаружения Google Antigravity."},
     {L"", L"Translations are machine-made. Corrections are welcome as <link id=\"issues\">GitHub issues</link> or "
      L"pull requests.",
      L"Переводы выполнены автоматически. Исправления можно прислать через <link id=\"issues\">issues на "
@@ -7825,9 +7990,13 @@ static constexpr I18nEntry kI18nCatalogRu[] = {
     {L"account-error-alone", L"Unexpected response format", L"Неожиданный формат ответа"},
     {L"account-error-alone", L"Unexpected response format ({shape})", L"Неожиданный формат ответа ({shape})"},
     {L"account-error-alone", L"Unexpected token response", L"Неожиданный ответ на запрос токена"},
+    {L"account-state", L"Another account active", L"Активен другой аккаунт"},
+    {L"account-state", L"Detecting…", L"Поиск…"},
     {L"account-state", L"Hidden, not polled", L"Скрыт, не опрашивается"},
     {L"account-state", L"Local app not running", L"Приложение не запущено"},
+    {L"account-state", L"Local app not signed in", L"В приложении не выполнен вход"},
     {L"account-state", L"Local app running", L"Приложение запущено"},
+    {L"account-state", L"Not bound", L"Не привязан"},
     {L"account-state", L"Sign-in needed", L"Требуется вход"},
     {L"account-state", L"Signed in", L"Вход выполнен"},
     {L"account-state", L"Signing in…", L"Выполняется вход…"},
@@ -7845,25 +8014,36 @@ static constexpr I18nEntry kI18nCatalogRu[] = {
     {L"add-account", L"Sign in with your browser", L"Вход через браузер"},
     {L"add-account", L"Uses the signed-in Antigravity app or CLI",
      L"Использует приложение или CLI Antigravity с выполненным входом"},
+    {L"antigravity-binding", L"Active", L"Активен"},
+    {L"antigravity-binding", L"Active ({account})", L"Активен ({account})"},
+    {L"antigravity-binding", L"Any signed-in account", L"Любой активный аккаунт"},
+    {L"antigravity-binding", L"Bound", L"Привязан"},
+    {L"antigravity-binding", L"Bound ({account})", L"Привязан ({account})"},
+    {L"antigravity-binding", L"Not bound", L"Не привязан"},
     {L"bar-mode", L"Remaining", L"Осталось"},
     {L"bar-mode", L"Used", L"Использовано"},
     {L"bar-style", L"Full track", L"Полная дорожка"},
     {L"bar-style", L"Thin rail", L"Тонкая линия"},
     {L"button", L"Add account", L"Добавить аккаунт"},
+    {L"button", L"Bind", L"Привязать"},
+    {L"button", L"Bind to current", L"Привязать к текущему"},
     {L"button", L"Copied", L"Скопировано"},
     {L"button", L"Copy", L"Копировать"},
     {L"button", L"Copy failed", L"Не удалось скопировать"},
     {L"button", L"Custom...", L"Другой…"},
     {L"button", L"Delete history…", L"Удалить историю…"},
+    {L"button", L"Detecting…", L"Поиск…"},
     {L"button", L"Enable recording", L"Включить запись"},
     {L"button", L"Open dashboard", L"Личный кабинет"},
     {L"button", L"Open folder", L"Открыть папку"},
     {L"button", L"Open usage history", L"Открыть историю использования"},
+    {L"button", L"Rebind", L"Перепривязать"},
     {L"button", L"Remove account", L"Удалить аккаунт"},
     {L"button", L"Reset", L"Сбросить"},
     {L"button", L"Sign in", L"Войти"},
     {L"button", L"Sign in again", L"Войти снова"},
     {L"button", L"Sign out", L"Выйти"},
+    {L"button", L"Unbind", L"Отвязать"},
     {L"chart-axis", L"{value} cr", L"{value}\u00A0кр"},
     {L"chart-key", L"Solid: current", L"Сплошные линии: текущий период"},
     {L"chart-key", L"Solid: current · Dashed: previous", L"Сплошные: текущая неделя · Пунктирные: прошлая неделя"},
@@ -7922,6 +8102,7 @@ static constexpr I18nEntry kI18nCatalogRu[] = {
     {L"dialog-button", L"Remove", L"Удалить"},
     {L"dialog-caption", L"About these charts", L"Об этих графиках"},
     {L"dialog-caption", L"Account", L"Аккаунт"},
+    {L"dialog-caption", L"Bind Antigravity account", L"Привязка аккаунта Antigravity"},
     {L"dialog-caption", L"Clear all usage history", L"Очистка всей истории использования"},
     {L"dialog-caption", L"Delete account history", L"Удаление истории аккаунта"},
     {L"dialog-caption", L"Export all accounts — all meters, selected range (both weeks if comparing)",
@@ -8457,6 +8638,8 @@ static constexpr I18nEntry kI18nCatalogZhHans[] = {
     {L"", L"Bar style", L"条形样式"},
     {L"", L"Bar text size", L"条形文字大小"},
     {L"", L"Bar thickness", L"条形粗细"},
+    {L"", L"Binds this entry and its usage history to one Google account. Required when tracking multiple Antigravity accounts.",
+     L"将此条目及其使用历史记录绑定到一个 Google 账号。跟踪多个 Antigravity 账号时必须绑定。"},
     {L"", L"CSV export could not start; no file written.", L"无法开始 CSV 导出；未写入任何文件。"},
     {L"", L"CSV export failed (Windows error {code}). Existing destination unchanged.",
      L"CSV 导出失败（Windows 错误 {code}）。现有目标文件未更改。"},
@@ -8470,6 +8653,7 @@ static constexpr I18nEntry kI18nCatalogZhHans[] = {
     {L"", L"Chart width", L"图表宽度"},
     {L"", L"Charts, statistics and CSV export from local samples, also while recording is off.",
      L"基于本地样本的图表、统计和 CSV 导出，记录关闭时也可使用。"},
+    {L"", L"Choose which Google account to bind to \"{label}\"", L"选择要绑定到“{label}”的 Google 账号"},
     {L"", L"Claude logo", L"Claude 徽标"},
     {L"", L"Cloud poll interval", L"云端轮询间隔"},
     {L"", L"Codex Spark, hidden model lanes such as gpt-reserve, and the Spark plan name in OpenAI details.",
@@ -8562,6 +8746,9 @@ static constexpr I18nEntry kI18nCatalogZhHans[] = {
     {L"", L"Gap after accounts", L"账户后间距"},
     {L"", L"Gauge size", L"仪表大小"},
     {L"", L"Gauge thickness", L"仪表粗细"},
+    {L"", L"Google Antigravity is running, but no Google account is signed in.",
+     L"Google Antigravity 正在运行，但尚未登录任何 Google 账号。"},
+    {L"", L"Google account", L"Google 账号"},
     {L"", L"Height in pixels; one pie per quota, smaller from the third on.", L"高度（像素）；每个配额一个饼图，从第三个起变小。"},
     {L"", L"Hidden accounts", L"隐藏的账户"},
     {L"", L"History follows this entry, even after signing in again. Use a new entry for a different login.",
@@ -8605,10 +8792,13 @@ static constexpr I18nEntry kI18nCatalogZhHans[] = {
      L"在条形旁和磁贴上标识此账户。“标签”会在条形上显示标签，在磁贴上显示其短文本。多个账户使用同一提供商时（包括隐藏的账户）会显示编号徽章。"},
     {L"", L"Material", L"材质"},
     {L"", L"Material, values, usage colors, status marks and flyout details.", L"材质、数值、用量颜色、状态标记和浮窗详情。"},
+    {L"", L"Multiple signed-in Google Antigravity sessions are active on this PC.",
+     L"此电脑上有多个已登录的 Google Antigravity 会话正在运行。"},
     {L"", L"New samples arrive with each poll.", L"每次轮询都会加入新样本。"},
     {L"", L"No accounts support this view.", L"没有账户支持此视图。"},
     {L"", L"No accounts to display.", L"没有可显示的账户。"},
     {L"", L"No accounts yet", L"还没有账户"},
+    {L"", L"No signed-in Google Antigravity app or CLI was found.", L"未找到已登录的 Google Antigravity 应用或 CLI。"},
     {L"", L"Not encrypted. Readings and opaque IDs, no tokens or labels. In the mod's Windhawk storage, which Windhawk "
           L"deletes, as far as it can, when it removes the mod.",
      L"未加密。仅包含读数和不透明 ID，不含令牌或标签。位于此模组的 Windhawk 存储中，Windhawk 移除模组时会尽可能将其删除。"},
@@ -8860,6 +9050,8 @@ static constexpr I18nEntry kI18nCatalogZhHans[] = {
     {L"", L"This change couldn't be saved.", L"无法保存此更改。"},
     {L"", L"This choice follows the display number. Select a display to follow that monitor instead.",
      L"当前按显示器编号显示。选择一台显示器，即可将配额条固定在该显示器上。"},
+    {L"", L"This entry is already bound to that Google account. Switch accounts in Antigravity and try again.",
+     L"此条目已绑定到该 Google 账号。请在 Antigravity 中切换账号后重试。"},
     {L"", L"This export contains about {rows, plural, one{# rows} other{# rows}}. It may take a while and exceed "
           L"spreadsheet row limits. Until it finishes, the history window shows its progress and most of its controls "
           L"are unavailable; closing the window cancels the export. Continue?",
@@ -8875,6 +9067,7 @@ static constexpr I18nEntry kI18nCatalogZhHans[] = {
      L"磁贴样式、条形样式、尺寸、标识、条形文字、节奏标记、位置和间距。账户不会更改。"},
     {L"", L"Time until that quota resets under the number, instead of each quota’s bar.",
      L"在数字下方显示该配额距重置的剩余时间，取代各配额的条形。"},
+    {L"", L"Timed out waiting for Google Antigravity detection.", L"等待检测 Google Antigravity 超时。"},
     {L"", L"Translations are machine-made. Corrections are welcome as <link id=\"issues\">GitHub issues</link> or "
      L"pull requests.",
      L"翻译由机器生成。欢迎通过 <link id=\"issues\">GitHub 议题</link>或拉取请求提交更正。"},
@@ -8977,9 +9170,13 @@ static constexpr I18nEntry kI18nCatalogZhHans[] = {
     {L"account-error-alone", L"Unexpected response format", L"意外的响应格式"},
     {L"account-error-alone", L"Unexpected response format ({shape})", L"意外的响应格式（{shape}）"},
     {L"account-error-alone", L"Unexpected token response", L"意外的令牌响应"},
+    {L"account-state", L"Another account active", L"其他账号活跃中"},
+    {L"account-state", L"Detecting…", L"检测中…"},
     {L"account-state", L"Hidden, not polled", L"已隐藏，不轮询"},
     {L"account-state", L"Local app not running", L"本地应用未运行"},
+    {L"account-state", L"Local app not signed in", L"本地应用未登录"},
     {L"account-state", L"Local app running", L"本地应用正在运行"},
+    {L"account-state", L"Not bound", L"未绑定"},
     {L"account-state", L"Sign-in needed", L"需要登录"},
     {L"account-state", L"Signed in", L"已登录"},
     {L"account-state", L"Signing in…", L"正在登录…"},
@@ -8994,25 +9191,36 @@ static constexpr I18nEntry kI18nCatalogZhHans[] = {
     {L"add-account", L"Sign in with an API key from the OpenCode console", L"使用 OpenCode 控制台中的 API 密钥登录"},
     {L"add-account", L"Sign in with your browser", L"通过浏览器登录"},
     {L"add-account", L"Uses the signed-in Antigravity app or CLI", L"使用已登录的 Antigravity 应用或 CLI"},
+    {L"antigravity-binding", L"Active", L"活跃"},
+    {L"antigravity-binding", L"Active ({account})", L"活跃（{account}）"},
+    {L"antigravity-binding", L"Any signed-in account", L"任意已登录账号"},
+    {L"antigravity-binding", L"Bound", L"已绑定"},
+    {L"antigravity-binding", L"Bound ({account})", L"已绑定（{account}）"},
+    {L"antigravity-binding", L"Not bound", L"未绑定"},
     {L"bar-mode", L"Remaining", L"剩余量"},
     {L"bar-mode", L"Used", L"已用量"},
     {L"bar-style", L"Full track", L"完整轨道"},
     {L"bar-style", L"Thin rail", L"细导轨"},
     {L"button", L"Add account", L"添加账户"},
+    {L"button", L"Bind", L"绑定"},
+    {L"button", L"Bind to current", L"绑定到当前账号"},
     {L"button", L"Copied", L"已复制"},
     {L"button", L"Copy", L"复制"},
     {L"button", L"Copy failed", L"复制失败"},
     {L"button", L"Custom...", L"自定义…"},
     {L"button", L"Delete history…", L"删除历史记录…"},
+    {L"button", L"Detecting…", L"检测中…"},
     {L"button", L"Enable recording", L"开启记录"},
     {L"button", L"Open dashboard", L"打开仪表板"},
     {L"button", L"Open folder", L"打开文件夹"},
     {L"button", L"Open usage history", L"打开使用历史"},
+    {L"button", L"Rebind", L"重新绑定"},
     {L"button", L"Remove account", L"移除账户"},
     {L"button", L"Reset", L"重置"},
     {L"button", L"Sign in", L"登录"},
     {L"button", L"Sign in again", L"重新登录"},
     {L"button", L"Sign out", L"退出登录"},
+    {L"button", L"Unbind", L"解除绑定"},
     {L"chart-axis", L"{value} cr", L"{value} 积分"},
     {L"chart-key", L"Solid: current", L"实线：当前"},
     {L"chart-key", L"Solid: current · Dashed: previous", L"实线：当前 · 虚线：前一周"},
@@ -9069,6 +9277,7 @@ static constexpr I18nEntry kI18nCatalogZhHans[] = {
     {L"dialog-button", L"Remove", L"移除"},
     {L"dialog-caption", L"About these charts", L"关于这些图表"},
     {L"dialog-caption", L"Account", L"账户"},
+    {L"dialog-caption", L"Bind Antigravity account", L"绑定 Antigravity 账号"},
     {L"dialog-caption", L"Clear all usage history", L"清除全部使用历史"},
     {L"dialog-caption", L"Delete account history", L"删除账户历史"},
     {L"dialog-caption", L"Export all accounts — all meters, selected range (both weeks if comparing)",
@@ -12207,13 +12416,13 @@ static std::wstring FormatReset(const I18nLocale& locale, ULONGLONG unixMs) {
 // The details flyout's last update; an unreadable time shows as "?".
 static std::wstring FormatUpdated(const I18nLocale& locale, ULONGLONG unixMs, bool stale) {
     if (!unixMs) return I18nText(locale, TrCtx(L"flyout-footer", L"No data yet"));
-    SYSTEMTIME local;
-    if (!UnixMsToLocalSystemTime(unixMs, &local)) {
+    std::wstring when = FormatReadingTime(unixMs, NowUnixMs());
+    if (when.empty()) {
         return I18nText(locale, TrCtx(L"flyout-footer", L"Updated {time}"), {{L"time", L"?"}});
     }
     return I18nText(locale, stale ? TrCtx(L"flyout-footer", L"Updated {time} (stale)") :
                                     TrCtx(L"flyout-footer", L"Updated {time}"),
-                    {{L"time", FormatLocalTime(local)}});
+                    {{L"time", when}});
 }
 
 // The shell's Explorer, the only one that polls and records history. Windhawk also loads the mod
@@ -22140,7 +22349,8 @@ static AccountMeters AccountMeterState(const MeterDisplay& display, BarLayout la
     meters.stale = data.stale || data.lastSuccessMs == 0 ||
                    display.now - data.lastSuccessMs >
                        AccountStaleAfterMs(account, display.pollMinutes, display.hiddenPollMinutes);
-    meters.warn = display.showStaleWarning && meters.stale && bool(data.error);
+    meters.warn = display.showStaleWarning && meters.stale && bool(data.error) &&
+                  !IsQuietAccountState(data.error.code);
     // An outage explains the staleness: its mark takes the stale mark's place.
     if (outage != OutageLevel::None) {
         meters.mark = IdentityMark::Outage;
@@ -22153,10 +22363,12 @@ static AccountMeters AccountMeterState(const MeterDisplay& display, BarLayout la
     meters.labelOpacity = meters.stale ? 0.45 : 0.8;
     meters.identityOpacity = meters.stale ? 0.45 : 1.0;
     // The selected quotas with a reading; none before the first success, so a loading or signed-out
-    // account shows only its identity.
+    // account shows only its identity. Stale readings whose window reset has passed hide that
+    // expired quota rather than showing stale numbers from a prior cycle.
     int count = 0;
     for (int w = 0; w < kQuotaBarCount; w++) {
-        if (account.showBars[w] && usage[w]->pct >= 0) {
+        if (account.showBars[w] && usage[w]->pct >= 0 &&
+            !(meters.stale && WindowUsageResetPassed(*usage[w], data.lastSuccessMs, display.now))) {
             meters.barMask |= 1 << w;
             count++;
         }
@@ -25051,6 +25263,12 @@ static void UpdateAccountFlyout(
             FlyoutQuotaRow& row = r >= 0 ? popup.rows[r] : popup.extraRows[extra];
             bool available = r >= 0 ? sources[r].available :
                                       extrasShown && extra < d.extraQuotas.size();
+            if (available) {
+                const WindowUsage& check = r >= 0 ? *readings[r] : d.extraQuotas[extra].usage;
+                if (display.stale && WindowUsageResetPassed(check, d.lastSuccessMs, display.now)) {
+                    available = false;
+                }
+            }
             if (!row.row) continue;
             for (auto const& part : {row.row, row.labels, row.details}) show(part, available);
             if (!available) continue;
@@ -25427,10 +25645,16 @@ static void UpdateAccountFlyout(
                 note = I18nText(locale, TrCtx(L"flyout-note", L"No AI-credit allowance on this plan."));
                 break;
         }
+        const bool quietError = d.error && IsQuietAccountState(d.error.code);
+        if (quietError) {
+            std::wstring quietLine = AccountErrorText(locale, d.error, AccountErrorForm::Alone);
+            if (!note.empty()) note += L'\n';
+            note += quietLine;
+        }
         popup.extraLines.Text(note);
         show(popup.extraLines, !note.empty());
         std::wstring error;
-        if (d.error) {
+        if (d.error && !quietError) {
             std::wstring message = AccountErrorText(locale, d.error);
             error = d.retryDeadlineMs > display.now ?
                         I18nText(locale, TrCtx(L"flyout-note", L"Error: {error} - retry in {duration}"),
@@ -35467,6 +35691,8 @@ enum class SettingsField : uint8_t {
     AccountSignIn,
     AccountSignOut,
     AccountDashboard,
+    AccountAntigravityBind,    // Text: "<64-hex-hash>\n<masked-hint>"
+    AccountAntigravityUnbind,  // Clears boundAccountHash and boundAccountHint
     // Operation groups: page resets
     ResetBehavior,
     ResetHistory,
@@ -35994,6 +36220,16 @@ static void SettingsAccountAssign(AccountConfig& a, SettingsField field, int val
         case SettingsField::AccountCreditsMax: a.creditsMax = std::clamp(value, 0, kSettingsCreditsLimit); break;
         case SettingsField::AccountRecordHistory: a.recordHistory = value != 0; break;
         case SettingsField::AccountHidden: a.hidden = value != 0; break;
+        case SettingsField::AccountAntigravityBind: {
+            size_t nl = text.find(L'\n');
+            a.boundAccountHash = nl == std::wstring::npos ? text : text.substr(0, nl);
+            a.boundAccountHint = nl == std::wstring::npos ? std::wstring() : text.substr(nl + 1);
+            break;
+        }
+        case SettingsField::AccountAntigravityUnbind:
+            a.boundAccountHash.clear();
+            a.boundAccountHint.clear();
+            break;
         default: break;
     }
 }
@@ -36056,6 +36292,9 @@ struct SettingsStatus {
     const I18nLanguage* automaticLanguage = &kI18nLanguages[0];
     std::vector<SettingsAccountStatus> accounts;  // Parallel to the settings' accounts
     bool signInRunning = false;                   // Some account's sign-in window is open
+    std::vector<AntigravityActiveSession> antigravitySessions;  // Active local Antigravity sessions
+    bool antigravityFoundServer = false;          // Any local Antigravity server reachable
+    bool antigravitySignedOut = false;            // Reachable local server with no signed-in account
 };
 
 struct SettingsBaseline {
@@ -36102,6 +36341,10 @@ enum class SettingsNoticeCode : uint8_t {
     VisibilityFailed,
     SignOutFailed,
     AntigravityAlreadyBound,
+    AntigravityAlreadyBoundHere,
+    AntigravityProbeNotFound,
+    AntigravityProbeSignedOut,
+    AntigravityProbeTimeout,
 };
 
 struct SettingsAccountResult {
@@ -36275,6 +36518,15 @@ static std::wstring SettingsNoticeText(const I18nLocale& locale, SettingsNoticeC
                                        L"account."));
         case AntigravityAlreadyBound:
             return I18nText(locale, Tr(L"Another Antigravity entry is already bound to that Google account."));
+        case AntigravityAlreadyBoundHere:
+            return I18nText(locale, Tr(L"This entry is already bound to that Google account. Switch accounts in "
+                                       L"Antigravity and try again."));
+        case AntigravityProbeNotFound:
+            return I18nText(locale, Tr(L"No signed-in Google Antigravity app or CLI was found."));
+        case AntigravityProbeSignedOut:
+            return I18nText(locale, Tr(L"Google Antigravity is running, but no Google account is signed in."));
+        case AntigravityProbeTimeout:
+            return I18nText(locale, Tr(L"Timed out waiting for Google Antigravity detection."));
     }
     return {};
 }
@@ -36628,6 +36880,23 @@ struct SettingsEdits {
             return SettingsActionResult::Done;
         }
         return Settle({key, action, 0, value}, result) ? SettingsActionResult::Done : SettingsActionResult::Failed;
+    }
+
+    // Binds an Antigravity entry to `accountHash` (with redacted `emailHint`), after committing
+    // its drafts.
+    SettingsActionResult BindAntigravity(uint64_t key, const std::wstring& accountHash,
+                                         const std::wstring& emailHint) {
+        if (SettingsActionResult flushed = FlushAccount(key); flushed != SettingsActionResult::Done) {
+            return flushed;
+        }
+        if (store->Unloading()) return SettingsActionResult::Blocked;
+        std::optional<size_t> index = IndexOf(key);
+        SettingsAccountResult result;
+        result.missing = !index;
+        const std::wstring payload = accountHash + L"\n" + emailHint;
+        if (index) result = store->Account(AccountRef(*index), SettingsField::AccountAntigravityBind, 0, payload);
+        return Settle({key, SettingsField::AccountAntigravityBind, 0, 0, payload}, result) ?
+                   SettingsActionResult::Done : SettingsActionResult::Failed;
     }
 
     // Enter or focus loss in an account's label box, or its card collapsing: the label commits as
@@ -37279,6 +37548,12 @@ struct SettingsProductionStore final : SettingsStore {
             }
         }
         status.visualTest = g_visualTestMode.load(std::memory_order_acquire);
+        {
+            std::lock_guard<std::mutex> sessionLock(g_antigravitySessionsMutex);
+            status.antigravitySessions = g_antigravityActiveSessions;
+            status.antigravityFoundServer = g_antigravityFoundServer;
+            status.antigravitySignedOut = g_antigravitySignedOut;
+        }
         status.automaticLanguage = baseline.settings.language.empty() ? g_language.load(std::memory_order_acquire) :
                                                                         &ResolveLanguage({});
         // Where the journal lives (history/journal.h), whether or not anything was recorded.
@@ -37423,6 +37698,7 @@ struct SettingsView {
     ULONGLONG now = 0;                  // Frame time for account countdowns and the preview
     LocalTimeSource localTime;          // This PC's local time, which tells the preview its work days
     std::optional<bool> versionCopied;  // Copy version info's feedback for a moment: whether it copied
+    uint64_t antigravityProbingKey = 0;  // Account key probing local Antigravity sessions; 0 if none
 };
 
 // Interactive controls keep their ids across rebuilds, so focus and text boxes follow them.
@@ -40230,6 +40506,7 @@ static float SettingsUiBuildAccounts(UiGraphics& g, const SettingsView& view, st
 
     int visible = int(std::count_if(s.accounts.begin(), s.accounts.end(),
                                     [](const AccountConfig& account) { return !account.hidden; }));
+    const size_t antigravityCount = CountAntigravityAccounts(s.accounts);
     // Each card's usage at a glance: a percentage in the room of "100%", after a meter on a card
     // wide enough for it.
     const float percentWidth = textWidth(I18nFixed(locale, 100, 0) + L"%", UiFont::Note);
@@ -40259,10 +40536,20 @@ static float SettingsUiBuildAccounts(UiGraphics& g, const SettingsView& view, st
         const bool signsIn = anthropic || openai || copilot || opencode;
         const bool notPolled = account.hidden && s.hiddenPollMinutes == kHiddenPollNever;
         const bool signInNeeded = signsIn && !status.signingIn && (!status.signedIn || status.needsSignIn);
+        const bool bound = !signsIn && !account.boundAccountHash.empty();
+        const bool bindNeeded = !signsIn && antigravityCount >= 2 && !bound;
+        const bool probing = !signsIn && view.antigravityProbingKey == key;
+        const bool anyProbing = view.antigravityProbingKey != 0;
+        const bool boundActive = bound && std::any_of(view.status.antigravitySessions.begin(),
+                                                      view.status.antigravitySessions.end(),
+                                                      [&](const AntigravityActiveSession& session) {
+                                                          return session.accountHash == account.boundAccountHash;
+                                                      });
+        const bool headerActionNeeded = signInNeeded || bindNeeded;
         // Its usage at a glance, as the taskbar shows it (used or left; three digits at most); none
-        // on a card that asks for a sign-in, whose button takes the room.
+        // on a card that asks for a sign-in or binding, whose button takes the room.
         const AccountUsageSummary& usage = status.usage;
-        const bool usageRead = !signInNeeded && usage.pct >= 0 && (!usage.resetUnixMs || view.now < usage.resetUnixMs);
+        const bool usageRead = !headerActionNeeded && usage.pct >= 0 && (!usage.resetUnixMs || view.now < usage.resetUnixMs);
         const bool showReset = usageRead && usage.resetUnixMs;
         const double usageShown =
             std::min(s.barMode == BarMode::Remaining ? std::clamp(100 - usage.pct, 0.0, 100.0) : usage.pct, 999.0);
@@ -40330,7 +40617,7 @@ static float SettingsUiBuildAccounts(UiGraphics& g, const SettingsView& view, st
         // Usage, at the same spot on every card that shows it: the percentage, right-aligned,
         // after its meter; both in the reading's usage color, grey once it is out of date. A dash
         // without a reading.
-        if (!signInNeeded) {
+        if (!headerActionNeeded) {
             const uint32_t color = UsageColor(usage.pct, usage.stale, s.yellowThreshold, s.orangeThreshold,
                                               s.redThreshold, usageColors);
             // The caption can extend under the quota chips on a narrow card. Keep them and the
@@ -40411,6 +40698,21 @@ static float SettingsUiBuildAccounts(UiGraphics& g, const SettingsView& view, st
             signIn.action = command(SettingsField::AccountSignIn);
             trailing.push_back(std::move(signIn));
             right -= buttonWidth + 14;
+        } else if (bindNeeded) {
+            std::wstring label = I18nText(locale, probing ? TrCtx(L"button", L"Detecting\u2026") :
+                                                            TrCtx(L"button", L"Bind"));
+            float buttonWidth = textWidth(label, UiFont::Note) + 24;
+            UiItem bind;
+            bind.id = control(SettingsField::AccountAntigravityBind);
+            bind.kind = UiItemKind::Button;
+            bind.button = UiButtonStyle::Accent;
+            bind.font = UiFont::Note;
+            bind.text = std::move(label);
+            bind.rect = {right - buttonWidth, cy - 14, right, cy + 14};
+            bind.enabled = !anyProbing;
+            bind.action = command(SettingsField::AccountAntigravityBind);
+            trailing.push_back(std::move(bind));
+            right -= buttonWidth + 14;
         }
         for (auto item = trailing.rbegin(); item != trailing.rend(); ++item) push(std::move(*item));
 
@@ -40429,13 +40731,32 @@ static float SettingsUiBuildAccounts(UiGraphics& g, const SettingsView& view, st
         } else if (signInNeeded) {
             stateText = I18nText(locale, TrCtx(L"account-state", L"Sign-in needed"));
             stateInk = UiInk::Caution;
+        } else if (probing) {
+            stateText = I18nText(locale, TrCtx(L"account-state", L"Detecting\u2026"));
+            stateInk = UiInk::Accent;
+        } else if (bindNeeded) {
+            stateText = I18nText(locale, TrCtx(L"account-state", L"Not bound"));
+            stateInk = UiInk::Caution;
         } else if (notPolled) {
             stateText = I18nText(locale, TrCtx(L"account-state", L"Hidden, not polled"));
             stateInk = UiInk::Secondary;
         } else if (!error.empty()) {
-            stateText = !signsIn && status.error.code == AccountErrorCode::AntigravityNotRunning ?
-                            I18nText(view.locale, TrCtx(L"account-state", L"Local app not running")) : error;
-            stateInk = UiInk::Caution;
+            if (!signsIn && status.error.code == AccountErrorCode::AntigravityNotActive) {
+                stateText = I18nText(locale, TrCtx(L"account-state", L"Another account active"));
+                stateInk = UiInk::Secondary;
+            } else if (!signsIn && status.error.code == AccountErrorCode::AntigravityNotSignedIn) {
+                stateText = I18nText(locale, TrCtx(L"account-state", L"Local app not signed in"));
+                stateInk = UiInk::Caution;
+            } else if (!signsIn && status.error.code == AccountErrorCode::AntigravityNotBound) {
+                stateText = I18nText(locale, TrCtx(L"account-state", L"Not bound"));
+                stateInk = UiInk::Caution;
+            } else if (!signsIn && status.error.code == AccountErrorCode::AntigravityNotRunning) {
+                stateText = I18nText(locale, TrCtx(L"account-state", L"Local app not running"));
+                stateInk = UiInk::Caution;
+            } else {
+                stateText = error;
+                stateInk = UiInk::Caution;
+            }
         } else if (account.hidden) {
             // Its interval, in hours when it is whole ones.
             int minutes = AccountPollMinutes(account, s.pollMinutes, s.hiddenPollMinutes);
@@ -40715,6 +41036,42 @@ static float SettingsUiBuildAccounts(UiGraphics& g, const SettingsView& view, st
                             account.recordHistory, true,
                             command(SettingsField::AccountRecordHistory, !account.recordHistory), states);
             }
+            if (!signsIn) {
+                std::wstring bindingState;
+                UiInk bindingInk = UiInk::Secondary;
+                if (bound) {
+                    const bool hasHint = !account.boundAccountHint.empty();
+                    if (boundActive || (status.polled && !status.error)) {
+                        bindingState = L"\u25CF " + (hasHint ?
+                            I18nText(locale, TrCtx(L"antigravity-binding", L"Active ({account})"),
+                                     {{L"account", account.boundAccountHint}}) :
+                            I18nText(locale, TrCtx(L"antigravity-binding", L"Active")));
+                        bindingInk = UiInk::Success;
+                    } else {
+                        bindingState = L"\u25CF " + (hasHint ?
+                            I18nText(locale, TrCtx(L"antigravity-binding", L"Bound ({account})"),
+                                     {{L"account", account.boundAccountHint}}) :
+                            I18nText(locale, TrCtx(L"antigravity-binding", L"Bound")));
+                        bindingInk = UiInk::Secondary;
+                    }
+                } else if (bindNeeded) {
+                    bindingState = L"\u25CB " + I18nText(locale, TrCtx(L"antigravity-binding", L"Not bound"));
+                    bindingInk = UiInk::Caution;
+                } else {
+                    bindingState = L"\u25CB " + I18nText(locale, TrCtx(L"antigravity-binding", L"Any signed-in account"));
+                    bindingInk = UiInk::Secondary;
+                }
+                UiCardSpec spec;
+                spec.title = I18nText(locale, Tr(L"Google account"));
+                spec.description = SettingsStatusRuns(
+                    I18nRuns(locale, TrCtx(L"recording-detail", L"{status} \u00B7 {detail}"),
+                             {{L"status", SettingsStatusArg(std::move(bindingState))},
+                              {L"detail", I18nText(locale, Tr(L"Binds this entry and its usage history to one Google "
+                                                              L"account. Required when tracking multiple Antigravity "
+                                                              L"accounts."))}}),
+                    bindingInk);
+                row(spec);
+            }
 
             // Actions (mockup .aact): dashboard and sign-in buttons from the left, Remove account at
             // the right. A button that would reach the edge starts a row 8 DIP below; so does Remove
@@ -40759,6 +41116,18 @@ static float SettingsUiBuildAccounts(UiGraphics& g, const SettingsView& view, st
                 if (status.signedIn) {
                     addButton(SettingsField::AccountSignOut, TrCtx(L"button", L"Sign out"), L"",
                               UiButtonStyle::Standard, true, false);
+                }
+            } else {
+                if (bound) {
+                    addButton(SettingsField::AccountAntigravityBind,
+                              probing ? TrCtx(L"button", L"Detecting\u2026") : TrCtx(L"button", L"Rebind"), L"",
+                              UiButtonStyle::Standard, !anyProbing, false);
+                    addButton(SettingsField::AccountAntigravityUnbind, TrCtx(L"button", L"Unbind"), L"",
+                              UiButtonStyle::Standard, !anyProbing, false);
+                } else if (!bindNeeded) {
+                    addButton(SettingsField::AccountAntigravityBind,
+                              probing ? TrCtx(L"button", L"Detecting\u2026") : TrCtx(L"button", L"Bind to current"),
+                              L"", UiButtonStyle::Standard, !anyProbing, false);
                 }
             }
             addButton(SettingsField::AccountRemove, TrCtx(L"button", L"Remove account"), L"", UiButtonStyle::Danger,
@@ -40956,6 +41325,9 @@ static constexpr UINT_PTR kSettingsRefreshTimer = 0x5D00;
 static constexpr UINT_PTR kSettingsCopiedTimer = 0x5C00;
 // The next change to an account card's countdown, without a poll or store reload.
 static constexpr UINT_PTR kSettingsCountdownTimer = 0x5B00;
+// Wait bound for an on-demand local Antigravity session probe from Settings > Accounts.
+static constexpr UINT_PTR kSettingsAntigravityProbeTimer = 0x5A00;
+static constexpr UINT kSettingsAntigravityProbeTimeoutMs = 8000;
 // The product name, English in every language: the general message boxes' caption, and in the
 // window's title.
 static constexpr PCWSTR kSettingsProductName = L"Taskbar AI Usage Quota";  // i18n-en
@@ -41019,6 +41391,9 @@ struct SettingsUiClient final : UiHostClient {
     bool deferredProcess = false, deferredRefresh = false;
     bool closePreparation = false;
     HWND colorDialog = nullptr;
+    // Antigravity Bind probe: account key being bound and the probe generation waited on.
+    uint64_t pendingBindKey = 0;
+    uint64_t pendingBindGen = 0;
 
     // A modal owned by the window (message box, color dialog): the popup closes first; queue
     // and refresh messages that arrive meanwhile are posted again once it returns.
@@ -41109,6 +41484,103 @@ struct SettingsUiClient final : UiHostClient {
         while (!steps.empty()) KillStepTimer(host, steps.begin()->first);
     }
 
+    void ClearPendingBind(UiHost& host) {
+        if (!pendingBindKey) return;
+        pendingBindKey = 0;
+        pendingBindGen = 0;
+        if (host.main) KillTimer(host.main, kSettingsAntigravityProbeTimer);
+    }
+
+    // Completes a Bind/Rebind action once the fetch thread has finished probing local Antigravity
+    // servers. Shows a TaskDialog command-link picker when multiple unclaimed sessions are active.
+    void CompletePendingBind(UiHost& host) {
+        if (!pendingBindKey || Unloading() || closePreparation || host.closing) return;
+        const uint64_t key = pendingBindKey;
+        ClearPendingBind(host);
+        UiHostRequestRebuild(host, false);
+
+        std::optional<size_t> index = edits.IndexOf(key);
+        if (!index) return;
+        const AccountConfig& target = edits.baseline.settings.accounts[*index];
+        if (target.provider != L"antigravity") return;
+
+        I18nLocale locale = DialogLocale();
+        const std::wstring caption = I18nText(locale, TrCtx(L"dialog-caption", L"Account"));
+        const std::vector<AntigravityActiveSession>& sessions = edits.baseline.status.antigravitySessions;
+
+        auto claimedByOther = [&](const std::wstring& hash) {
+            for (size_t i = 0; i < edits.baseline.settings.accounts.size(); i++) {
+                if (i == *index) continue;
+                const AccountConfig& other = edits.baseline.settings.accounts[i];
+                if (other.provider == L"antigravity" && other.boundAccountHash == hash) return true;
+            }
+            return false;
+        };
+
+        std::vector<AntigravityActiveSession> candidates;
+        bool matchedSelf = false;
+        for (const AntigravityActiveSession& session : sessions) {
+            if (session.accountHash.empty() || claimedByOther(session.accountHash)) continue;
+            if (!target.boundAccountHash.empty() && session.accountHash == target.boundAccountHash) {
+                matchedSelf = true;
+                continue;
+            }
+            candidates.push_back(session);
+        }
+
+        if (candidates.empty()) {
+            SettingsNoticeCode notice =
+                matchedSelf                                ? SettingsNoticeCode::AntigravityAlreadyBoundHere :
+                !sessions.empty()                          ? SettingsNoticeCode::AntigravityAlreadyBound :
+                edits.baseline.status.antigravitySignedOut ? SettingsNoticeCode::AntigravityProbeSignedOut :
+                                                             SettingsNoticeCode::AntigravityProbeNotFound;
+            Ask(host, SettingsNoticeText(locale, notice), caption, MB_OK | MB_ICONINFORMATION);
+            return;
+        }
+
+        const AntigravityActiveSession* chosen = &candidates.front();
+        if (candidates.size() >= 2) {
+            std::wstring instruction = I18nText(
+                locale, Tr(L"Choose which Google account to bind to \"{label}\""), {{L"label", target.label}});
+            std::wstring content = I18nText(
+                locale, Tr(L"Multiple signed-in Google Antigravity sessions are active on this PC."));
+            std::wstring dialogCaption = I18nText(locale, TrCtx(L"dialog-caption", L"Bind Antigravity account"));
+            std::vector<std::wstring> buttonTexts;
+            buttonTexts.reserve(candidates.size());
+            for (const AntigravityActiveSession& session : candidates) {
+                std::wstring text = session.emailHint.empty() ? session.accountHash.substr(0, 8) : session.emailHint;
+                if (!session.plan.empty()) text += L"\n" + session.plan;
+                buttonTexts.push_back(std::move(text));
+            }
+            constexpr int kFirstChoiceId = 1000;
+            std::vector<TASKDIALOG_BUTTON> buttons;
+            buttons.reserve(candidates.size());
+            for (size_t i = 0; i < buttonTexts.size(); i++) {
+                buttons.push_back({kFirstChoiceId + int(i), buttonTexts[i].c_str()});
+            }
+            TASKDIALOGCONFIG config{};
+            config.cbSize = sizeof(config);
+            config.hwndParent = host.main;
+            config.dwFlags = TDF_POSITION_RELATIVE_TO_WINDOW | TDF_USE_COMMAND_LINKS;
+            config.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+            config.pszWindowTitle = dialogCaption.c_str();
+            config.pszMainInstruction = instruction.c_str();
+            config.pszContent = content.c_str();
+            config.cButtons = UINT(buttons.size());
+            config.pButtons = buttons.data();
+            config.nDefaultButton = kFirstChoiceId;
+            int answer = Modal(host, [&] { return SettingsTaskDialog(config, nullptr); });
+            if (Unloading() || closePreparation || host.closing) return;
+            int choice = answer - kFirstChoiceId;
+            if (choice < 0 || size_t(choice) >= candidates.size()) return;
+            chosen = &candidates[size_t(choice)];
+        }
+
+        SettingsActionResult bindResult = edits.BindAntigravity(key, chosen->accountHash, chosen->emailHint);
+        if (bindResult == SettingsActionResult::Blocked && !Unloading()) ShowLabel(host, key);
+        Report(host, 0);
+    }
+
     // An account action on its card: blocked by its drafts, the card opens on its label.
     SettingsActionResult AccountAction(UiHost& host, uint64_t key, SettingsField action, int value) {
         KillStepTimers(host);
@@ -41165,6 +41637,7 @@ struct SettingsUiClient final : UiHostClient {
         view.now = NowUnixMs();
         view.localTime = UnixMsToLocalSystemTime;
         view.versionCopied = versionCopied;
+        view.antigravityProbingKey = pendingBindKey;
         for (size_t i = 0; i < view.settings.accounts.size() && i < edits.keys.size(); i++) {
             SettingsViewAccount account;
             account.key = edits.keys[i];
@@ -41462,6 +41935,25 @@ struct SettingsUiClient final : UiHostClient {
                     case SettingsField::AccountDashboard:
                         AccountAction(host, action.key, field, action.value);
                         break;
+                    case SettingsField::AccountAntigravityBind: {
+                        if (pendingBindKey) break;
+                        KillStepTimers(host);
+                        if (edits.FlushAccount(action.key) != SettingsActionResult::Done) {
+                            ShowLabel(host, action.key);
+                            Report(host, 0);
+                            break;
+                        }
+                        pendingBindKey = action.key;
+                        pendingBindGen = RequestAntigravitySessionProbe();
+                        SetTimer(host.main, kSettingsAntigravityProbeTimer, kSettingsAntigravityProbeTimeoutMs,
+                                 nullptr);
+                        UiHostRequestRebuild(host, false);
+                        break;
+                    }
+                    case SettingsField::AccountAntigravityUnbind:
+                        if (pendingBindKey) break;
+                        AccountAction(host, action.key, field, 0);
+                        break;
                     case SettingsField::AccountRemove: {
                         // Its drafts first (an invalid label stops it), then one confirmation
                         // naming the account. Removal deletes its stored sign-in; the checkbox,
@@ -41694,6 +42186,10 @@ struct SettingsUiClient final : UiHostClient {
                 }
                 // A vanished account's dropped drafts.
                 if (!edits.notices.empty() && !closePreparation) ShowNotices(host);
+                if (pendingBindKey && !host.popup.open && !closePreparation &&
+                    g_antigravityProbeCompletedGen.load(std::memory_order_acquire) >= pendingBindGen) {
+                    CompletePendingBind(host);
+                }
                 return true;
             case kExitVisualTestMessage:
                 SetVisualTestMode(false);
@@ -41714,6 +42210,20 @@ struct SettingsUiClient final : UiHostClient {
                 }
                 return false;
             case WM_TIMER: {
+                if (wParam == kSettingsAntigravityProbeTimer) {
+                    KillTimer(host.main, kSettingsAntigravityProbeTimer);
+                    if (pendingBindKey) {
+                        pendingBindKey = 0;
+                        pendingBindGen = 0;
+                        UiHostRequestRebuild(host, false);
+                        if (!Unloading() && !closePreparation && !host.closing) {
+                            I18nLocale locale = DialogLocale();
+                            Ask(host, SettingsNoticeText(locale, SettingsNoticeCode::AntigravityProbeTimeout),
+                                I18nText(locale, TrCtx(L"dialog-caption", L"Account")), MB_OK | MB_ICONWARNING);
+                        }
+                    }
+                    return true;
+                }
                 if (wParam == kSettingsCountdownTimer) {
                     KillTimer(host.main, kSettingsCountdownTimer);
                     if (page == SettingsUiPage::Accounts && !host.closing && !Unloading() && !IsIconic(host.main)) {
@@ -41782,6 +42292,7 @@ struct SettingsUiClient final : UiHostClient {
     bool PrepareClose(UiHost& host) override {
         if (closePreparation) return false;
         closePreparation = true;
+        ClearPendingBind(host);
         KillStepTimers(host);
         SettingsCloseResult result = edits.PrepareClose();
         bool close = result != SettingsCloseResult::Blocked;
@@ -41801,7 +42312,11 @@ struct SettingsUiClient final : UiHostClient {
         return close;
     }
 
-    void Destroying() override { SetVisualTestMode(false); }
+    void Destroying() override {
+        pendingBindKey = 0;
+        pendingBindGen = 0;
+        SetVisualTestMode(false);
+    }
 
     void Destroyed() override { g_settingsWindow.store(nullptr); }
 };

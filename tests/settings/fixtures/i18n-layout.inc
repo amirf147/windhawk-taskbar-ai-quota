@@ -40,7 +40,11 @@ static SettingsView I18nAccountsView(std::initializer_list<int> expanded = {}) {
                               TestAccount(L"antigravity", L"Laptop", 17),
                               TestAccount(L"anthropic", L"Team", 18)};
     view.settings.accounts[0].creditsMax = 2500;
+    view.settings.accounts[3].boundAccountHash = std::wstring(64, L'1');
+    view.settings.accounts[3].boundAccountHint = L"a***e@example.com";
     view.settings.accounts[5].hidden = true;
+    view.settings.accounts[6].boundAccountHash = std::wstring(64, L'2');
+    view.settings.accounts[6].boundAccountHint = L"b***b@example.com";
     AccountError refresh{AccountErrorCode::TokenRefreshFailed};
     refresh.cause = AccountErrorCode::Message;
     refresh.detail = L"invalid_grant: The refresh token was already used or revoked by the user.";  // i18n-en
@@ -96,6 +100,46 @@ static std::vector<I18nLayoutCase> I18nLayoutCases() {
         view = I18nAccountsView({4, 5});
         view.settings.hiddenPollMinutes = kHiddenPollNever;
         cases.push_back({"accounts-copilot", view});
+    }
+    {
+        // Multi-Antigravity binding states (active, quiet inactive, unbound CTA, probing, signed out)
+        // and sole unbound Antigravity card, audited in every language at default and minimum widths.
+        SettingsView view = TestView(SettingsUiPage::Accounts);
+        view.now = kNow;
+        view.settings.accounts = {
+            TestAccount(L"antigravity", L"Work", 71, {true, true, true, false}),
+            TestAccount(L"antigravity", L"Personal", 72, {true, true, false, false}),
+            TestAccount(L"antigravity", L"Extra", 73, {true, true, false, false}),
+            TestAccount(L"antigravity", L"Probe", 74, {true, true, false, false}),
+            TestAccount(L"antigravity", L"SignedOut", 75, {true, true, false, false}),
+        };
+        const std::wstring h1(64, L'a'), h2(64, L'b'), h3(64, L'c');
+        view.settings.accounts[0].boundAccountHash = h1;
+        view.settings.accounts[0].boundAccountHint = L"a***e@example.com";
+        view.settings.accounts[1].boundAccountHash = h2;
+        view.settings.accounts[1].boundAccountHint = L"b***b@example.com";
+        view.settings.accounts[4].boundAccountHash = h3;
+        view.settings.accounts[4].boundAccountHint = L"c***c@example.com";
+        view.status.antigravitySessions = {{h1, L"a***e@example.com", L"AI Pro"}};
+        view.antigravityProbingKey = 74;
+        const SettingsAccountStatus statuses[] = {
+            I18nAccountStatus(L"AI Pro", {}, true, false, {kWeeklyBar, 30, false}, L"14:32"),
+            I18nAccountStatus(L"AI Pro", {AccountErrorCode::AntigravityNotActive}, true, false,
+                              {kWeeklyBar, 45, true}, L"Tue 09:05"),
+            I18nAccountStatus(L"", {AccountErrorCode::AntigravityNotBound}, false, false),
+            I18nAccountStatus(L"", {AccountErrorCode::AntigravityNotBound}, false, false),
+            I18nAccountStatus(L"", {AccountErrorCode::AntigravityNotSignedIn}, false, false),
+        };
+        for (size_t i = 0; i < view.settings.accounts.size(); i++) {
+            view.accounts.push_back({view.settings.accounts[i].historyId, uint32_t(i + 1), statuses[i], i < 3});
+        }
+        cases.push_back({"accounts-antigravity-multi", view});
+
+        SettingsView sole = TestView(SettingsUiPage::Accounts);
+        sole.now = kNow;
+        sole.settings.accounts = {TestAccount(L"antigravity", L"Solo", 76, {true, true, true, false})};
+        sole.accounts.push_back({76, 1, I18nAccountStatus(L"AI Pro", {}, true, false, {kWeeklyBar, 25, false}, L"14:32"), true});
+        cases.push_back({"accounts-antigravity-sole", sole});
     }
     cases.push_back({"accounts-empty", TestView(SettingsUiPage::Accounts)});
     static constexpr const char* kStyles[] = {"spark",  "stacked", "vertical", "ring",     "concentric",

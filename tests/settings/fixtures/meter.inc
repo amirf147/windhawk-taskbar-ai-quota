@@ -4246,6 +4246,54 @@ static void RunSideTests() {
     });
 }
 
+static void RunAntigravityMeterTests() {
+    Run("account meter state: AntigravityNotActive stays quiet, drops expired stale windows, keeps valid weekly in grey", [] {
+        AccountConfig acc = Account(L"antigravity", L"Work", {true, true, true, false});
+        AccountData data;
+        data.win5h = {60, kNow - kMinute, kFiveHours};          // Expired before now
+        data.winWeek = {40, kNow + 24 * 60 * kMinute, kWeeklyWindowMs};  // Still valid
+        data.fableWeek = {20, kNow - 2 * kMinute, kWeeklyWindowMs};      // Expired
+        data.lastSuccessMs = kNow - 10 * kMinute;
+        data.stale = true;
+        data.error = {AccountErrorCode::AntigravityNotActive, {}};
+
+        AccountMeters stacked = AccountMeterState(Display(), BarLayout::Stacked, acc, data, 0, 0);
+        CHECK(stacked.stale && !stacked.warn && stacked.mark == IdentityMark::None);
+        CHECK(stacked.labelText == L"Work");
+        CHECK_NEAR(stacked.labelOpacity, 0.45);
+        CHECK_NEAR(stacked.identityOpacity, 0.45);
+        // Only the still-valid weekly bar remains, rendered in stale grey.
+        CHECK(stacked.barMask == (1 << kWeeklyBar));
+        CHECK(stacked.quotas[kWeeklyBar].color == 0xFF9E9E9E);
+        CHECK(!stacked.failedUnread);
+
+        // Once all windows have expired, barMask empties and failedUnread keeps the dimmed identity visible.
+        data.winWeek.resetUnixMs = kNow - kMinute;
+        AccountMeters expired = AccountMeterState(Display(), BarLayout::LogoHeadline, acc, data, 0, 0);
+        CHECK(expired.stale && !expired.warn && expired.mark == IdentityMark::None);
+        CHECK(expired.barMask == 0 && expired.failedUnread);
+        CHECK(expired.headline == L"\u2013" && expired.headlineColor == 0xFF9E9E9E);
+
+        // Fresh reading right at reset (stale == false) is NOT dropped and still shows "now".
+        AccountData freshAtReset;
+        freshAtReset.win5h = {60, kNow, kFiveHours};
+        freshAtReset.lastSuccessMs = kNow;
+        freshAtReset.stale = false;
+        MeterDisplay countdownDisplay = Display(With([](Settings& s) { s.headlineCountdown = true; }));
+        AccountMeters fresh = AccountMeterState(countdownDisplay, BarLayout::LogoHeadline, acc, freshAtReset, 0, 0);
+        CHECK(!fresh.stale && (fresh.barMask == (1 << kFiveHourBar)));
+        CHECK(fresh.headline == L"60%" && fresh.headlineCountdown == std::wstring(kHeadlineCountdownArrow) + L"now");
+
+        // Actionable Antigravity states still warn with the stale mark.
+        for (AccountErrorCode code : {AccountErrorCode::AntigravityNotSignedIn, AccountErrorCode::AntigravityNotBound}) {
+            AccountData actionable = data;
+            actionable.error = {code, {}};
+            AccountMeters m = AccountMeterState(Display(), BarLayout::Stacked, acc, actionable, 0, 0);
+            CHECK(m.stale && m.warn && m.mark == IdentityMark::Stale && m.labelText == L"Work!");
+        }
+    });
+}
+
 static void RunMeterTests() {
     RunDisplayTests();
     RunSideTests();
@@ -4260,4 +4308,5 @@ static void RunMeterTests() {
     RunCountdownTests();
     RunIdentityTests();
     RunSnapshotTests();
+    RunAntigravityMeterTests();
 }

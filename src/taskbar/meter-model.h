@@ -1468,7 +1468,8 @@ static AccountMeters AccountMeterState(const MeterDisplay& display, BarLayout la
     meters.stale = data.stale || data.lastSuccessMs == 0 ||
                    display.now - data.lastSuccessMs >
                        AccountStaleAfterMs(account, display.pollMinutes, display.hiddenPollMinutes);
-    meters.warn = display.showStaleWarning && meters.stale && bool(data.error);
+    meters.warn = display.showStaleWarning && meters.stale && bool(data.error) &&
+                  !IsQuietAccountState(data.error.code);
     // An outage explains the staleness: its mark takes the stale mark's place.
     if (outage != OutageLevel::None) {
         meters.mark = IdentityMark::Outage;
@@ -1481,10 +1482,12 @@ static AccountMeters AccountMeterState(const MeterDisplay& display, BarLayout la
     meters.labelOpacity = meters.stale ? 0.45 : 0.8;
     meters.identityOpacity = meters.stale ? 0.45 : 1.0;
     // The selected quotas with a reading; none before the first success, so a loading or signed-out
-    // account shows only its identity.
+    // account shows only its identity. Stale readings whose window reset has passed hide that
+    // expired quota rather than showing stale numbers from a prior cycle.
     int count = 0;
     for (int w = 0; w < kQuotaBarCount; w++) {
-        if (account.showBars[w] && usage[w]->pct >= 0) {
+        if (account.showBars[w] && usage[w]->pct >= 0 &&
+            !(meters.stale && WindowUsageResetPassed(*usage[w], data.lastSuccessMs, display.now))) {
             meters.barMask |= 1 << w;
             count++;
         }

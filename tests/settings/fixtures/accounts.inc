@@ -122,6 +122,13 @@ static SettingsView NineAccountsView(std::vector<size_t> order, std::initializer
         view.settings.accounts.push_back(TestAccount(entries[i].provider, entries[i].label, 21 + i,
                                                      {true, true, i % 3 == 0, i % 2 == 0}));
         view.settings.accounts.back().creditsMax = i == 2 ? 5000 : 0;
+        if (i == 4) {
+            view.settings.accounts.back().boundAccountHash = std::wstring(64, L'a');
+            view.settings.accounts.back().boundAccountHint = L"a***e@example.com";
+        } else if (i == 8) {
+            view.settings.accounts.back().boundAccountHash = std::wstring(64, L'b');
+            view.settings.accounts.back().boundAccountHint = L"b***b@example.com";
+        }
         SettingsViewAccount account;
         account.key = 21 + i;
         account.slot = uint32_t(i + 1);
@@ -1253,5 +1260,113 @@ static void RunAccountEditTests() {
         CHECK(std::abs(UiFindItem(live, panel(2))->rect.top - (firstCard->rect.bottom + 4)) < 1e-3f);
         // Reported again where it is: nothing moves.
         CHECK(!SettingsMoveAccountCards(live.content, panels, panel(1), origin, 420));
+    });
+
+    Run("accounts: Antigravity bind, rebind, unbind, and duplicate binding rejection through SettingsEdits", [] {
+        TestStore store;
+        store.settings.accounts = {TestAccount(L"antigravity", L"Work", 41),
+                                   TestAccount(L"antigravity", L"Personal", 42)};
+        SettingsEdits edits(store);
+        edits.Reload();
+        const std::wstring hashA(64, L'a'), hashB(64, L'b');
+        // An invalid label draft blocks BindAntigravity before saving.
+        edits.SetText(41, kLabel, L"   ");
+        CHECK(edits.BindAntigravity(41, hashA, L"a***e@example.com") == SettingsActionResult::Blocked);
+        CHECK(store.settings.accounts[0].boundAccountHash.empty());
+        edits.Revert(41, kLabel);
+        // Valid bind stores hash and masked hint.
+        CHECK(edits.BindAntigravity(41, hashA, L"a***e@example.com") == SettingsActionResult::Done);
+        CHECK(store.settings.accounts[0].boundAccountHash == hashA &&
+              store.settings.accounts[0].boundAccountHint == L"a***e@example.com");
+        CHECK(edits.notices.empty());
+        // Binding a second entry to the same Google account fails with AntigravityAlreadyBound.
+        CHECK(edits.BindAntigravity(42, hashA, L"a***e@example.com") == SettingsActionResult::Failed);
+        CHECK(store.settings.accounts[1].boundAccountHash.empty());
+        CHECK(edits.notices.size() == 1 && edits.notices[0].code == SettingsNoticeCode::AntigravityAlreadyBound &&
+              edits.notices[0].kind == SettingsNoticeKind::Warning);
+        edits.notices.clear();
+        // Binding the second entry to a different Google account succeeds, and Unbind clears it.
+        CHECK(edits.BindAntigravity(42, hashB, L"b***b@example.com") == SettingsActionResult::Done);
+        CHECK(store.settings.accounts[1].boundAccountHash == hashB &&
+              store.settings.accounts[1].boundAccountHint == L"b***b@example.com");
+        CHECK(edits.AccountAction(42, SettingsField::AccountAntigravityUnbind, 0) == SettingsActionResult::Done);
+        CHECK(store.settings.accounts[1].boundAccountHash.empty() &&
+              store.settings.accounts[1].boundAccountHint.empty());
+    });
+
+    Run("accounts page: Antigravity binding states, quiet inactive ink, probing disabled state, and footer buttons", [] {
+        UiGraphics& g = TestGraphics();
+        const std::wstring hashA(64, L'a'), hashB(64, L'b'), hashC(64, L'c');
+
+        // Sole unbound Antigravity entry: backward-compatible, shows usage, expanded row says Any signed-in account
+        // with Bind to current in the footer (no header Bind CTA).
+        SettingsView sole = TestView(SettingsUiPage::Accounts);
+        sole.settings.accounts = {TestAccount(L"antigravity", L"Solo", 51)};
+        sole.accounts.push_back({51, 1, {L"AI Pro", {}, true, false, false, false, {kWeeklyBar, 25, false}, L"14:32"}, true});
+        UiFrame frame;
+        SettingsUiBuildFrame(g, sole, {1000, 820}, frame);
+        CHECK(!UiFindItem(frame, AccountId(1, SettingsField::AccountAntigravityBind, 0)));
+        const UiItem* soleBind = UiFindItem(frame, AccountId(1, SettingsField::AccountAntigravityBind, 1));
+        CHECK(soleBind && soleBind->text == L"Bind to current" && soleBind->enabled);
+        CHECK(!UiFindItem(frame, AccountId(1, SettingsField::AccountAntigravityUnbind, 1)));
+        CHECK(HasText(frame, L"Google account") && HasText(frame, L"\u25CB Any signed-in account"));
+        CHECK(CardUsage(frame, 1).percent && UiRunsText(CardUsage(frame, 1).percent->runs) == L"25%");
+
+        // Multi Antigravity: active bound, quiet inactive bound, signed-out bound, and unbound (bindNeeded).
+        SettingsView multi = TestView(SettingsUiPage::Accounts);
+        multi.settings.accounts = {
+            TestAccount(L"antigravity", L"Work", 61),
+            TestAccount(L"antigravity", L"Personal", 62),
+            TestAccount(L"antigravity", L"Bench", 63),
+            TestAccount(L"antigravity", L"Extra", 64),
+        };
+        multi.settings.accounts[0].boundAccountHash = hashA;
+        multi.settings.accounts[0].boundAccountHint = L"a***e@example.com";
+        multi.settings.accounts[1].boundAccountHash = hashB;
+        multi.settings.accounts[1].boundAccountHint = L"b***b@example.com";
+        multi.settings.accounts[2].boundAccountHash = hashC;
+        multi.settings.accounts[2].boundAccountHint = L"c***c@example.com";
+        multi.status.antigravitySessions = {{hashA, L"a***e@example.com", L"AI Pro"}};
+        multi.accounts = {
+            {61, 1, {L"AI Pro", {}, true, false, false, false, {kWeeklyBar, 30, false}, L"14:32"}, true},
+            {62, 2, {L"AI Pro", {AccountErrorCode::AntigravityNotActive}, true, false, false, false,
+                     {kWeeklyBar, 45, true}, L"Tue 09:05"}, true},
+            {63, 3, {L"", {AccountErrorCode::AntigravityNotSignedIn}, false, false, false, false}, false},
+            {64, 4, {L"", {AccountErrorCode::AntigravityNotBound}, false, false, false, false,
+                     {kWeeklyBar, 50, true}, L"14:32"}, true},
+        };
+        frame = {};
+        SettingsUiBuildFrame(g, multi, {1000, 820}, frame);
+        // Active bound: Active (hint), Rebind & Unbind in footer.
+        CHECK(HasText(frame, L"\u25CF Active (a***e@example.com)"));
+        CHECK(UiFindItem(frame, AccountId(1, SettingsField::AccountAntigravityBind, 1))->text == L"Rebind");
+        CHECK(UiFindItem(frame, AccountId(1, SettingsField::AccountAntigravityUnbind, 1))->text == L"Unbind");
+        // Quiet inactive bound: Another account active in Secondary ink (never Caution), stale 45% preserved, Bound (hint).
+        auto inactiveLine = std::find_if(frame.content.begin(), frame.content.end(), [](const UiItem& item) {
+            return UiRunsText(item.runs) == L"Antigravity \u00B7 AI Pro \u00B7 Another account active";
+        });
+        CHECK(inactiveLine != frame.content.end() && inactiveLine->runs.back().ink == UiInk::Secondary);
+        CHECK(HasText(frame, L"\u25CF Bound (b***b@example.com)"));
+        CHECK(CardUsage(frame, 2).percent && UiRunsText(CardUsage(frame, 2).percent->runs) == L"45%");
+        // Signed-out bound: Caution ink.
+        auto signedOutLine = std::find_if(frame.content.begin(), frame.content.end(), [](const UiItem& item) {
+            return UiRunsText(item.runs) == L"Antigravity \u00B7 Local app not signed in";
+        });
+        CHECK(signedOutLine != frame.content.end() && signedOutLine->runs.back().ink == UiInk::Caution);
+        // Unbound in multi-entry mode: Accent Bind in header, meter/percent suppressed, no duplicate footer Bind.
+        const UiItem* headerBind = UiFindItem(frame, AccountId(4, SettingsField::AccountAntigravityBind, 0));
+        CHECK(headerBind && headerBind->button == UiButtonStyle::Accent && headerBind->text == L"Bind" &&
+              headerBind->enabled);
+        CHECK(!UiFindItem(frame, AccountId(4, SettingsField::AccountAntigravityBind, 1)));
+        CHECK(!CardUsage(frame, 4).percent && !CardUsage(frame, 4).meter);
+        CHECK(HasText(frame, L"\u25CB Not bound"));
+        // Probing state: probing card shows Detecting... and disables all Bind/Rebind/Unbind controls.
+        multi.antigravityProbingKey = 64;
+        frame = {};
+        SettingsUiBuildFrame(g, multi, {1000, 820}, frame);
+        const UiItem* probingBind = UiFindItem(frame, AccountId(4, SettingsField::AccountAntigravityBind, 0));
+        CHECK(probingBind && probingBind->text == L"Detecting\u2026" && !probingBind->enabled);
+        CHECK(!UiFindItem(frame, AccountId(1, SettingsField::AccountAntigravityBind, 1))->enabled);
+        CHECK(!UiFindItem(frame, AccountId(1, SettingsField::AccountAntigravityUnbind, 1))->enabled);
     });
 }

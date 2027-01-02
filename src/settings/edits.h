@@ -109,6 +109,8 @@ enum class SettingsField : uint8_t {
     AccountSignIn,
     AccountSignOut,
     AccountDashboard,
+    AccountAntigravityBind,    // Text: "<64-hex-hash>\n<masked-hint>"
+    AccountAntigravityUnbind,  // Clears boundAccountHash and boundAccountHint
     // Operation groups: page resets
     ResetBehavior,
     ResetHistory,
@@ -636,6 +638,16 @@ static void SettingsAccountAssign(AccountConfig& a, SettingsField field, int val
         case SettingsField::AccountCreditsMax: a.creditsMax = std::clamp(value, 0, kSettingsCreditsLimit); break;
         case SettingsField::AccountRecordHistory: a.recordHistory = value != 0; break;
         case SettingsField::AccountHidden: a.hidden = value != 0; break;
+        case SettingsField::AccountAntigravityBind: {
+            size_t nl = text.find(L'\n');
+            a.boundAccountHash = nl == std::wstring::npos ? text : text.substr(0, nl);
+            a.boundAccountHint = nl == std::wstring::npos ? std::wstring() : text.substr(nl + 1);
+            break;
+        }
+        case SettingsField::AccountAntigravityUnbind:
+            a.boundAccountHash.clear();
+            a.boundAccountHint.clear();
+            break;
         default: break;
     }
 }
@@ -698,6 +710,9 @@ struct SettingsStatus {
     const I18nLanguage* automaticLanguage = &kI18nLanguages[0];
     std::vector<SettingsAccountStatus> accounts;  // Parallel to the settings' accounts
     bool signInRunning = false;                   // Some account's sign-in window is open
+    std::vector<AntigravityActiveSession> antigravitySessions;  // Active local Antigravity sessions
+    bool antigravityFoundServer = false;          // Any local Antigravity server reachable
+    bool antigravitySignedOut = false;            // Reachable local server with no signed-in account
 };
 
 struct SettingsBaseline {
@@ -744,6 +759,10 @@ enum class SettingsNoticeCode : uint8_t {
     VisibilityFailed,
     SignOutFailed,
     AntigravityAlreadyBound,
+    AntigravityAlreadyBoundHere,
+    AntigravityProbeNotFound,
+    AntigravityProbeSignedOut,
+    AntigravityProbeTimeout,
 };
 
 struct SettingsAccountResult {
@@ -917,6 +936,15 @@ static std::wstring SettingsNoticeText(const I18nLocale& locale, SettingsNoticeC
                                        L"account."));
         case AntigravityAlreadyBound:
             return I18nText(locale, Tr(L"Another Antigravity entry is already bound to that Google account."));
+        case AntigravityAlreadyBoundHere:
+            return I18nText(locale, Tr(L"This entry is already bound to that Google account. Switch accounts in "
+                                       L"Antigravity and try again."));
+        case AntigravityProbeNotFound:
+            return I18nText(locale, Tr(L"No signed-in Google Antigravity app or CLI was found."));
+        case AntigravityProbeSignedOut:
+            return I18nText(locale, Tr(L"Google Antigravity is running, but no Google account is signed in."));
+        case AntigravityProbeTimeout:
+            return I18nText(locale, Tr(L"Timed out waiting for Google Antigravity detection."));
     }
     return {};
 }
@@ -1270,6 +1298,23 @@ struct SettingsEdits {
             return SettingsActionResult::Done;
         }
         return Settle({key, action, 0, value}, result) ? SettingsActionResult::Done : SettingsActionResult::Failed;
+    }
+
+    // Binds an Antigravity entry to `accountHash` (with redacted `emailHint`), after committing
+    // its drafts.
+    SettingsActionResult BindAntigravity(uint64_t key, const std::wstring& accountHash,
+                                         const std::wstring& emailHint) {
+        if (SettingsActionResult flushed = FlushAccount(key); flushed != SettingsActionResult::Done) {
+            return flushed;
+        }
+        if (store->Unloading()) return SettingsActionResult::Blocked;
+        std::optional<size_t> index = IndexOf(key);
+        SettingsAccountResult result;
+        result.missing = !index;
+        const std::wstring payload = accountHash + L"\n" + emailHint;
+        if (index) result = store->Account(AccountRef(*index), SettingsField::AccountAntigravityBind, 0, payload);
+        return Settle({key, SettingsField::AccountAntigravityBind, 0, 0, payload}, result) ?
+                   SettingsActionResult::Done : SettingsActionResult::Failed;
     }
 
     // Enter or focus loss in an account's label box, or its card collapsing: the label commits as

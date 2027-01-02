@@ -18,6 +18,9 @@ static constexpr UINT_PTR kSettingsRefreshTimer = 0x5D00;
 static constexpr UINT_PTR kSettingsCopiedTimer = 0x5C00;
 // The next change to an account card's countdown, without a poll or store reload.
 static constexpr UINT_PTR kSettingsCountdownTimer = 0x5B00;
+// Wait bound for an on-demand local Antigravity session probe from Settings > Accounts.
+static constexpr UINT_PTR kSettingsAntigravityProbeTimer = 0x5A00;
+static constexpr UINT kSettingsAntigravityProbeTimeoutMs = 8000;
 // The product name, English in every language: the general message boxes' caption, and in the
 // window's title.
 static constexpr PCWSTR kSettingsProductName = L"Taskbar AI Usage Quota";  // i18n-en
@@ -81,6 +84,9 @@ struct SettingsUiClient final : UiHostClient {
     bool deferredProcess = false, deferredRefresh = false;
     bool closePreparation = false;
     HWND colorDialog = nullptr;
+    // Antigravity Bind probe: account key being bound and the probe generation waited on.
+    uint64_t pendingBindKey = 0;
+    uint64_t pendingBindGen = 0;
 
     // A modal owned by the window (message box, color dialog): the popup closes first; queue
     // and refresh messages that arrive meanwhile are posted again once it returns.
@@ -171,6 +177,103 @@ struct SettingsUiClient final : UiHostClient {
         while (!steps.empty()) KillStepTimer(host, steps.begin()->first);
     }
 
+    void ClearPendingBind(UiHost& host) {
+        if (!pendingBindKey) return;
+        pendingBindKey = 0;
+        pendingBindGen = 0;
+        if (host.main) KillTimer(host.main, kSettingsAntigravityProbeTimer);
+    }
+
+    // Completes a Bind/Rebind action once the fetch thread has finished probing local Antigravity
+    // servers. Shows a TaskDialog command-link picker when multiple unclaimed sessions are active.
+    void CompletePendingBind(UiHost& host) {
+        if (!pendingBindKey || Unloading() || closePreparation || host.closing) return;
+        const uint64_t key = pendingBindKey;
+        ClearPendingBind(host);
+        UiHostRequestRebuild(host, false);
+
+        std::optional<size_t> index = edits.IndexOf(key);
+        if (!index) return;
+        const AccountConfig& target = edits.baseline.settings.accounts[*index];
+        if (target.provider != L"antigravity") return;
+
+        I18nLocale locale = DialogLocale();
+        const std::wstring caption = I18nText(locale, TrCtx(L"dialog-caption", L"Account"));
+        const std::vector<AntigravityActiveSession>& sessions = edits.baseline.status.antigravitySessions;
+
+        auto claimedByOther = [&](const std::wstring& hash) {
+            for (size_t i = 0; i < edits.baseline.settings.accounts.size(); i++) {
+                if (i == *index) continue;
+                const AccountConfig& other = edits.baseline.settings.accounts[i];
+                if (other.provider == L"antigravity" && other.boundAccountHash == hash) return true;
+            }
+            return false;
+        };
+
+        std::vector<AntigravityActiveSession> candidates;
+        bool matchedSelf = false;
+        for (const AntigravityActiveSession& session : sessions) {
+            if (session.accountHash.empty() || claimedByOther(session.accountHash)) continue;
+            if (!target.boundAccountHash.empty() && session.accountHash == target.boundAccountHash) {
+                matchedSelf = true;
+                continue;
+            }
+            candidates.push_back(session);
+        }
+
+        if (candidates.empty()) {
+            SettingsNoticeCode notice =
+                matchedSelf                                ? SettingsNoticeCode::AntigravityAlreadyBoundHere :
+                !sessions.empty()                          ? SettingsNoticeCode::AntigravityAlreadyBound :
+                edits.baseline.status.antigravitySignedOut ? SettingsNoticeCode::AntigravityProbeSignedOut :
+                                                             SettingsNoticeCode::AntigravityProbeNotFound;
+            Ask(host, SettingsNoticeText(locale, notice), caption, MB_OK | MB_ICONINFORMATION);
+            return;
+        }
+
+        const AntigravityActiveSession* chosen = &candidates.front();
+        if (candidates.size() >= 2) {
+            std::wstring instruction = I18nText(
+                locale, Tr(L"Choose which Google account to bind to \"{label}\""), {{L"label", target.label}});
+            std::wstring content = I18nText(
+                locale, Tr(L"Multiple signed-in Google Antigravity sessions are active on this PC."));
+            std::wstring dialogCaption = I18nText(locale, TrCtx(L"dialog-caption", L"Bind Antigravity account"));
+            std::vector<std::wstring> buttonTexts;
+            buttonTexts.reserve(candidates.size());
+            for (const AntigravityActiveSession& session : candidates) {
+                std::wstring text = session.emailHint.empty() ? session.accountHash.substr(0, 8) : session.emailHint;
+                if (!session.plan.empty()) text += L"\n" + session.plan;
+                buttonTexts.push_back(std::move(text));
+            }
+            constexpr int kFirstChoiceId = 1000;
+            std::vector<TASKDIALOG_BUTTON> buttons;
+            buttons.reserve(candidates.size());
+            for (size_t i = 0; i < buttonTexts.size(); i++) {
+                buttons.push_back({kFirstChoiceId + int(i), buttonTexts[i].c_str()});
+            }
+            TASKDIALOGCONFIG config{};
+            config.cbSize = sizeof(config);
+            config.hwndParent = host.main;
+            config.dwFlags = TDF_POSITION_RELATIVE_TO_WINDOW | TDF_USE_COMMAND_LINKS;
+            config.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+            config.pszWindowTitle = dialogCaption.c_str();
+            config.pszMainInstruction = instruction.c_str();
+            config.pszContent = content.c_str();
+            config.cButtons = UINT(buttons.size());
+            config.pButtons = buttons.data();
+            config.nDefaultButton = kFirstChoiceId;
+            int answer = Modal(host, [&] { return SettingsTaskDialog(config, nullptr); });
+            if (Unloading() || closePreparation || host.closing) return;
+            int choice = answer - kFirstChoiceId;
+            if (choice < 0 || size_t(choice) >= candidates.size()) return;
+            chosen = &candidates[size_t(choice)];
+        }
+
+        SettingsActionResult bindResult = edits.BindAntigravity(key, chosen->accountHash, chosen->emailHint);
+        if (bindResult == SettingsActionResult::Blocked && !Unloading()) ShowLabel(host, key);
+        Report(host, 0);
+    }
+
     // An account action on its card: blocked by its drafts, the card opens on its label.
     SettingsActionResult AccountAction(UiHost& host, uint64_t key, SettingsField action, int value) {
         KillStepTimers(host);
@@ -227,6 +330,7 @@ struct SettingsUiClient final : UiHostClient {
         view.now = NowUnixMs();
         view.localTime = UnixMsToLocalSystemTime;
         view.versionCopied = versionCopied;
+        view.antigravityProbingKey = pendingBindKey;
         for (size_t i = 0; i < view.settings.accounts.size() && i < edits.keys.size(); i++) {
             SettingsViewAccount account;
             account.key = edits.keys[i];
@@ -524,6 +628,25 @@ struct SettingsUiClient final : UiHostClient {
                     case SettingsField::AccountDashboard:
                         AccountAction(host, action.key, field, action.value);
                         break;
+                    case SettingsField::AccountAntigravityBind: {
+                        if (pendingBindKey) break;
+                        KillStepTimers(host);
+                        if (edits.FlushAccount(action.key) != SettingsActionResult::Done) {
+                            ShowLabel(host, action.key);
+                            Report(host, 0);
+                            break;
+                        }
+                        pendingBindKey = action.key;
+                        pendingBindGen = RequestAntigravitySessionProbe();
+                        SetTimer(host.main, kSettingsAntigravityProbeTimer, kSettingsAntigravityProbeTimeoutMs,
+                                 nullptr);
+                        UiHostRequestRebuild(host, false);
+                        break;
+                    }
+                    case SettingsField::AccountAntigravityUnbind:
+                        if (pendingBindKey) break;
+                        AccountAction(host, action.key, field, 0);
+                        break;
                     case SettingsField::AccountRemove: {
                         // Its drafts first (an invalid label stops it), then one confirmation
                         // naming the account. Removal deletes its stored sign-in; the checkbox,
@@ -756,6 +879,10 @@ struct SettingsUiClient final : UiHostClient {
                 }
                 // A vanished account's dropped drafts.
                 if (!edits.notices.empty() && !closePreparation) ShowNotices(host);
+                if (pendingBindKey && !host.popup.open && !closePreparation &&
+                    g_antigravityProbeCompletedGen.load(std::memory_order_acquire) >= pendingBindGen) {
+                    CompletePendingBind(host);
+                }
                 return true;
             case kExitVisualTestMessage:
                 SetVisualTestMode(false);
@@ -776,6 +903,20 @@ struct SettingsUiClient final : UiHostClient {
                 }
                 return false;
             case WM_TIMER: {
+                if (wParam == kSettingsAntigravityProbeTimer) {
+                    KillTimer(host.main, kSettingsAntigravityProbeTimer);
+                    if (pendingBindKey) {
+                        pendingBindKey = 0;
+                        pendingBindGen = 0;
+                        UiHostRequestRebuild(host, false);
+                        if (!Unloading() && !closePreparation && !host.closing) {
+                            I18nLocale locale = DialogLocale();
+                            Ask(host, SettingsNoticeText(locale, SettingsNoticeCode::AntigravityProbeTimeout),
+                                I18nText(locale, TrCtx(L"dialog-caption", L"Account")), MB_OK | MB_ICONWARNING);
+                        }
+                    }
+                    return true;
+                }
                 if (wParam == kSettingsCountdownTimer) {
                     KillTimer(host.main, kSettingsCountdownTimer);
                     if (page == SettingsUiPage::Accounts && !host.closing && !Unloading() && !IsIconic(host.main)) {
@@ -844,6 +985,7 @@ struct SettingsUiClient final : UiHostClient {
     bool PrepareClose(UiHost& host) override {
         if (closePreparation) return false;
         closePreparation = true;
+        ClearPendingBind(host);
         KillStepTimers(host);
         SettingsCloseResult result = edits.PrepareClose();
         bool close = result != SettingsCloseResult::Blocked;
@@ -863,7 +1005,11 @@ struct SettingsUiClient final : UiHostClient {
         return close;
     }
 
-    void Destroying() override { SetVisualTestMode(false); }
+    void Destroying() override {
+        pendingBindKey = 0;
+        pendingBindGen = 0;
+        SetVisualTestMode(false);
+    }
 
     void Destroyed() override { g_settingsWindow.store(nullptr); }
 };

@@ -111,6 +111,7 @@ static float SettingsUiBuildAccounts(UiGraphics& g, const SettingsView& view, st
 
     int visible = int(std::count_if(s.accounts.begin(), s.accounts.end(),
                                     [](const AccountConfig& account) { return !account.hidden; }));
+    const size_t antigravityCount = CountAntigravityAccounts(s.accounts);
     // Each card's usage at a glance: a percentage in the room of "100%", after a meter on a card
     // wide enough for it.
     const float percentWidth = textWidth(I18nFixed(locale, 100, 0) + L"%", UiFont::Note);
@@ -140,10 +141,20 @@ static float SettingsUiBuildAccounts(UiGraphics& g, const SettingsView& view, st
         const bool signsIn = anthropic || openai || copilot || opencode;
         const bool notPolled = account.hidden && s.hiddenPollMinutes == kHiddenPollNever;
         const bool signInNeeded = signsIn && !status.signingIn && (!status.signedIn || status.needsSignIn);
+        const bool bound = !signsIn && !account.boundAccountHash.empty();
+        const bool bindNeeded = !signsIn && antigravityCount >= 2 && !bound;
+        const bool probing = !signsIn && view.antigravityProbingKey == key;
+        const bool anyProbing = view.antigravityProbingKey != 0;
+        const bool boundActive = bound && std::any_of(view.status.antigravitySessions.begin(),
+                                                      view.status.antigravitySessions.end(),
+                                                      [&](const AntigravityActiveSession& session) {
+                                                          return session.accountHash == account.boundAccountHash;
+                                                      });
+        const bool headerActionNeeded = signInNeeded || bindNeeded;
         // Its usage at a glance, as the taskbar shows it (used or left; three digits at most); none
-        // on a card that asks for a sign-in, whose button takes the room.
+        // on a card that asks for a sign-in or binding, whose button takes the room.
         const AccountUsageSummary& usage = status.usage;
-        const bool usageRead = !signInNeeded && usage.pct >= 0 && (!usage.resetUnixMs || view.now < usage.resetUnixMs);
+        const bool usageRead = !headerActionNeeded && usage.pct >= 0 && (!usage.resetUnixMs || view.now < usage.resetUnixMs);
         const bool showReset = usageRead && usage.resetUnixMs;
         const double usageShown =
             std::min(s.barMode == BarMode::Remaining ? std::clamp(100 - usage.pct, 0.0, 100.0) : usage.pct, 999.0);
@@ -211,7 +222,7 @@ static float SettingsUiBuildAccounts(UiGraphics& g, const SettingsView& view, st
         // Usage, at the same spot on every card that shows it: the percentage, right-aligned,
         // after its meter; both in the reading's usage color, grey once it is out of date. A dash
         // without a reading.
-        if (!signInNeeded) {
+        if (!headerActionNeeded) {
             const uint32_t color = UsageColor(usage.pct, usage.stale, s.yellowThreshold, s.orangeThreshold,
                                               s.redThreshold, usageColors);
             // The caption can extend under the quota chips on a narrow card. Keep them and the
@@ -292,6 +303,21 @@ static float SettingsUiBuildAccounts(UiGraphics& g, const SettingsView& view, st
             signIn.action = command(SettingsField::AccountSignIn);
             trailing.push_back(std::move(signIn));
             right -= buttonWidth + 14;
+        } else if (bindNeeded) {
+            std::wstring label = I18nText(locale, probing ? TrCtx(L"button", L"Detecting\u2026") :
+                                                            TrCtx(L"button", L"Bind"));
+            float buttonWidth = textWidth(label, UiFont::Note) + 24;
+            UiItem bind;
+            bind.id = control(SettingsField::AccountAntigravityBind);
+            bind.kind = UiItemKind::Button;
+            bind.button = UiButtonStyle::Accent;
+            bind.font = UiFont::Note;
+            bind.text = std::move(label);
+            bind.rect = {right - buttonWidth, cy - 14, right, cy + 14};
+            bind.enabled = !anyProbing;
+            bind.action = command(SettingsField::AccountAntigravityBind);
+            trailing.push_back(std::move(bind));
+            right -= buttonWidth + 14;
         }
         for (auto item = trailing.rbegin(); item != trailing.rend(); ++item) push(std::move(*item));
 
@@ -310,13 +336,32 @@ static float SettingsUiBuildAccounts(UiGraphics& g, const SettingsView& view, st
         } else if (signInNeeded) {
             stateText = I18nText(locale, TrCtx(L"account-state", L"Sign-in needed"));
             stateInk = UiInk::Caution;
+        } else if (probing) {
+            stateText = I18nText(locale, TrCtx(L"account-state", L"Detecting\u2026"));
+            stateInk = UiInk::Accent;
+        } else if (bindNeeded) {
+            stateText = I18nText(locale, TrCtx(L"account-state", L"Not bound"));
+            stateInk = UiInk::Caution;
         } else if (notPolled) {
             stateText = I18nText(locale, TrCtx(L"account-state", L"Hidden, not polled"));
             stateInk = UiInk::Secondary;
         } else if (!error.empty()) {
-            stateText = !signsIn && status.error.code == AccountErrorCode::AntigravityNotRunning ?
-                            I18nText(view.locale, TrCtx(L"account-state", L"Local app not running")) : error;
-            stateInk = UiInk::Caution;
+            if (!signsIn && status.error.code == AccountErrorCode::AntigravityNotActive) {
+                stateText = I18nText(locale, TrCtx(L"account-state", L"Another account active"));
+                stateInk = UiInk::Secondary;
+            } else if (!signsIn && status.error.code == AccountErrorCode::AntigravityNotSignedIn) {
+                stateText = I18nText(locale, TrCtx(L"account-state", L"Local app not signed in"));
+                stateInk = UiInk::Caution;
+            } else if (!signsIn && status.error.code == AccountErrorCode::AntigravityNotBound) {
+                stateText = I18nText(locale, TrCtx(L"account-state", L"Not bound"));
+                stateInk = UiInk::Caution;
+            } else if (!signsIn && status.error.code == AccountErrorCode::AntigravityNotRunning) {
+                stateText = I18nText(locale, TrCtx(L"account-state", L"Local app not running"));
+                stateInk = UiInk::Caution;
+            } else {
+                stateText = error;
+                stateInk = UiInk::Caution;
+            }
         } else if (account.hidden) {
             // Its interval, in hours when it is whole ones.
             int minutes = AccountPollMinutes(account, s.pollMinutes, s.hiddenPollMinutes);
@@ -596,6 +641,42 @@ static float SettingsUiBuildAccounts(UiGraphics& g, const SettingsView& view, st
                             account.recordHistory, true,
                             command(SettingsField::AccountRecordHistory, !account.recordHistory), states);
             }
+            if (!signsIn) {
+                std::wstring bindingState;
+                UiInk bindingInk = UiInk::Secondary;
+                if (bound) {
+                    const bool hasHint = !account.boundAccountHint.empty();
+                    if (boundActive || (status.polled && !status.error)) {
+                        bindingState = L"\u25CF " + (hasHint ?
+                            I18nText(locale, TrCtx(L"antigravity-binding", L"Active ({account})"),
+                                     {{L"account", account.boundAccountHint}}) :
+                            I18nText(locale, TrCtx(L"antigravity-binding", L"Active")));
+                        bindingInk = UiInk::Success;
+                    } else {
+                        bindingState = L"\u25CF " + (hasHint ?
+                            I18nText(locale, TrCtx(L"antigravity-binding", L"Bound ({account})"),
+                                     {{L"account", account.boundAccountHint}}) :
+                            I18nText(locale, TrCtx(L"antigravity-binding", L"Bound")));
+                        bindingInk = UiInk::Secondary;
+                    }
+                } else if (bindNeeded) {
+                    bindingState = L"\u25CB " + I18nText(locale, TrCtx(L"antigravity-binding", L"Not bound"));
+                    bindingInk = UiInk::Caution;
+                } else {
+                    bindingState = L"\u25CB " + I18nText(locale, TrCtx(L"antigravity-binding", L"Any signed-in account"));
+                    bindingInk = UiInk::Secondary;
+                }
+                UiCardSpec spec;
+                spec.title = I18nText(locale, Tr(L"Google account"));
+                spec.description = SettingsStatusRuns(
+                    I18nRuns(locale, TrCtx(L"recording-detail", L"{status} \u00B7 {detail}"),
+                             {{L"status", SettingsStatusArg(std::move(bindingState))},
+                              {L"detail", I18nText(locale, Tr(L"Binds this entry and its usage history to one Google "
+                                                              L"account. Required when tracking multiple Antigravity "
+                                                              L"accounts."))}}),
+                    bindingInk);
+                row(spec);
+            }
 
             // Actions (mockup .aact): dashboard and sign-in buttons from the left, Remove account at
             // the right. A button that would reach the edge starts a row 8 DIP below; so does Remove
@@ -640,6 +721,18 @@ static float SettingsUiBuildAccounts(UiGraphics& g, const SettingsView& view, st
                 if (status.signedIn) {
                     addButton(SettingsField::AccountSignOut, TrCtx(L"button", L"Sign out"), L"",
                               UiButtonStyle::Standard, true, false);
+                }
+            } else {
+                if (bound) {
+                    addButton(SettingsField::AccountAntigravityBind,
+                              probing ? TrCtx(L"button", L"Detecting\u2026") : TrCtx(L"button", L"Rebind"), L"",
+                              UiButtonStyle::Standard, !anyProbing, false);
+                    addButton(SettingsField::AccountAntigravityUnbind, TrCtx(L"button", L"Unbind"), L"",
+                              UiButtonStyle::Standard, !anyProbing, false);
+                } else if (!bindNeeded) {
+                    addButton(SettingsField::AccountAntigravityBind,
+                              probing ? TrCtx(L"button", L"Detecting\u2026") : TrCtx(L"button", L"Bind to current"),
+                              L"", UiButtonStyle::Standard, !anyProbing, false);
                 }
             }
             addButton(SettingsField::AccountRemove, TrCtx(L"button", L"Remove account"), L"", UiButtonStyle::Danger,

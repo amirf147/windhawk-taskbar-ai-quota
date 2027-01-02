@@ -82,6 +82,12 @@ struct SettingsProductionStore final : SettingsStore {
             }
         }
         status.visualTest = g_visualTestMode.load(std::memory_order_acquire);
+        {
+            std::lock_guard<std::mutex> sessionLock(g_antigravitySessionsMutex);
+            status.antigravitySessions = g_antigravityActiveSessions;
+            status.antigravityFoundServer = g_antigravityFoundServer;
+            status.antigravitySignedOut = g_antigravitySignedOut;
+        }
         status.automaticLanguage = baseline.settings.language.empty() ? g_language.load(std::memory_order_acquire) :
                                                                         &ResolveLanguage({});
         // Where the journal lives (history/journal.h), whether or not anything was recorded.

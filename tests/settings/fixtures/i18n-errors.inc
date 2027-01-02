@@ -196,6 +196,15 @@ static void RunI18nErrorTests() {
         CHECK(AdvanceQuotaNotification(fiveHour, data, kFiveHourBar, 90) == kQuotaLimitNotification);
         CHECK(AdvanceQuotaNotification(weekly, data, kWeeklyBar, 90) == 1);
         CHECK(AdvanceQuotaNotification(fable, data, kFableWeeklyBar, 90) == 0 && fable == std::pair(0, 0));
+        // Antigravity offline reset: primed at 95%, inactive polls do not advance armState, then
+        // returning after reset at 10% re-arms and rising to 92% fires threshold once.
+        CHECK_TEXT(notified({{95}, {10}, {92}}), L"--T");
+        // Rebind clears published reading and re-primes armState from {-1, -1}: first reading at 95%
+        // primes without firing a spurious threshold alert.
+        std::pair<int, int> rebound{-1, -1};
+        AccountData afterRebind;
+        afterRebind.winWeek.pct = 95;
+        CHECK(AdvanceQuotaNotification(rebound, afterRebind, kWeeklyBar, 90) == 0 && rebound == std::pair(1, 0));
     });
 
     Run("threshold notifications: each quota's title and the body in English as before, then German, "

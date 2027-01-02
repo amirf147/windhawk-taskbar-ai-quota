@@ -881,6 +881,12 @@ static void UpdateAccountFlyout(
             FlyoutQuotaRow& row = r >= 0 ? popup.rows[r] : popup.extraRows[extra];
             bool available = r >= 0 ? sources[r].available :
                                       extrasShown && extra < d.extraQuotas.size();
+            if (available) {
+                const WindowUsage& check = r >= 0 ? *readings[r] : d.extraQuotas[extra].usage;
+                if (display.stale && WindowUsageResetPassed(check, d.lastSuccessMs, display.now)) {
+                    available = false;
+                }
+            }
             if (!row.row) continue;
             for (auto const& part : {row.row, row.labels, row.details}) show(part, available);
             if (!available) continue;
@@ -1257,10 +1263,16 @@ static void UpdateAccountFlyout(
                 note = I18nText(locale, TrCtx(L"flyout-note", L"No AI-credit allowance on this plan."));
                 break;
         }
+        const bool quietError = d.error && IsQuietAccountState(d.error.code);
+        if (quietError) {
+            std::wstring quietLine = AccountErrorText(locale, d.error, AccountErrorForm::Alone);
+            if (!note.empty()) note += L'\n';
+            note += quietLine;
+        }
         popup.extraLines.Text(note);
         show(popup.extraLines, !note.empty());
         std::wstring error;
-        if (d.error) {
+        if (d.error && !quietError) {
             std::wstring message = AccountErrorText(locale, d.error);
             error = d.retryDeadlineMs > display.now ?
                         I18nText(locale, TrCtx(L"flyout-note", L"Error: {error} - retry in {duration}"),

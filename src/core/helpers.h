@@ -206,13 +206,13 @@ static std::wstring FormatReset(const I18nLocale& locale, ULONGLONG unixMs) {
 // The details flyout's last update; an unreadable time shows as "?".
 static std::wstring FormatUpdated(const I18nLocale& locale, ULONGLONG unixMs, bool stale) {
     if (!unixMs) return I18nText(locale, TrCtx(L"flyout-footer", L"No data yet"));
-    SYSTEMTIME local;
-    if (!UnixMsToLocalSystemTime(unixMs, &local)) {
+    std::wstring when = FormatReadingTime(unixMs, NowUnixMs());
+    if (when.empty()) {
         return I18nText(locale, TrCtx(L"flyout-footer", L"Updated {time}"), {{L"time", L"?"}});
     }
     return I18nText(locale, stale ? TrCtx(L"flyout-footer", L"Updated {time} (stale)") :
                                     TrCtx(L"flyout-footer", L"Updated {time}"),
-                    {{L"time", FormatLocalTime(local)}});
+                    {{L"time", when}});
 }
 
 // The shell's Explorer, the only one that polls and records history. Windhawk also loads the mod

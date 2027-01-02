@@ -34,6 +34,7 @@ struct SettingsView {
     ULONGLONG now = 0;                  // Frame time for account countdowns and the preview
     LocalTimeSource localTime;          // This PC's local time, which tells the preview its work days
     std::optional<bool> versionCopied;  // Copy version info's feedback for a moment: whether it copied
+    uint64_t antigravityProbingKey = 0;  // Account key probing local Antigravity sessions; 0 if none
 };
 
 // Interactive controls keep their ids across rebuilds, so focus and text boxes follow them.

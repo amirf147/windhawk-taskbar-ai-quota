@@ -121,6 +121,17 @@ struct TestStore final : SettingsStore {
                     result.notice = SettingsNoticeCode::AccountExists;
                     return result;
                 }
+                bool duplicateBinding = next.provider == L"antigravity" && !next.boundAccountHash.empty() &&
+                    std::any_of(accounts.begin(), accounts.end(), [&](const AccountConfig& other) {
+                        return &other != &*at && other.provider == L"antigravity" &&
+                               other.boundAccountHash == next.boundAccountHash;
+                    });
+                if (duplicateBinding) {
+                    result.save = SettingsSaveResult::Failed;
+                    result.notice = SettingsNoticeCode::AntigravityAlreadyBound;
+                    result.kind = SettingsNoticeKind::Warning;
+                    return result;
+                }
                 uint64_t renamed = AccountIdentityHash(next);
                 if (renamed != identity && std::erase(signIns, identity)) signIns.push_back(renamed);
                 result.save = next == *at ? SettingsSaveResult::Unchanged : SettingsSaveResult::Changed;
